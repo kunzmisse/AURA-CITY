@@ -17,6 +17,8 @@ export class PlayerState extends Schema {
   @type("string") pantsColor = "#202a3a";
   @type("string") shoeColor = "#f1f1ed";
   @type("string") hairColor = "#29202a";
+  @type("string") hair = "short";
+  @type("string") outfitStyle = "streetwear";
 }
 export class WorldState extends Schema {
   @type({ map: PlayerState }) players = new MapSchema<PlayerState>();
