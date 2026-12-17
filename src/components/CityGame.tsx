@@ -1126,7 +1126,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         const existing = voicePeers.get(remoteId); if (existing) return existing;
         const peer = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
         voicePeers.set(remoteId, peer);
-        if (localVoiceStream) localVoiceStream.getAudioTracks().forEach(track => peer.addTrack(track, localVoiceStream!));
+        const audioTransceiver = peer.addTransceiver('audio', { direction: 'sendrecv' });
+        if (localVoiceStream) localVoiceStream.getAudioTracks().forEach(track => { void audioTransceiver.sender.replaceTrack(track); });
         peer.onnegotiationneeded = async () => { try { if (peer.signalingState !== 'stable') return; const offer = await peer.createOffer(); await peer.setLocalDescription(offer); sendSignal(remoteId, { description: peer.localDescription }); } catch (error) { console.warn('AURA voice negotiation failed', error); } };
         peer.onicecandidate = event => { if (event.candidate) sendSignal(remoteId, { candidate: event.candidate }); };
         peer.ontrack = event => {
@@ -1151,7 +1152,6 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       joined.onMessage('voice-signal', onVoiceSignal);
       joined.onMessage('voice-end', (message: any) => { if (typeof message?.from === 'string') closeVoicePeer(message.from); });
       syncVoicePeers = () => {
-        if (!localVoiceStream) return;
         joined.state.players.forEach((remote: any, sessionId: string) => {
           if (sessionId === joined.sessionId) return;
           const dx = Number(remote.x) - player.position.x; const dz = Number(remote.z) - player.position.z;
@@ -1165,7 +1165,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           if (!navigator.mediaDevices?.getUserMedia) { setVoiceLabel('Micro indisponible'); return; }
           try { localVoiceStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }); }
           catch { setVoiceLabel('Autorise le micro'); return; }
-          voicePeers.forEach(peer => localVoiceStream!.getAudioTracks().forEach(track => { if (!peer.getSenders().some(sender => sender.track === track)) peer.addTrack(track, localVoiceStream!); }));
+          voicePeers.forEach(peer => { const sender = peer.getSenders().find(item => item.track?.kind === 'audio') || peer.getTransceivers().find(item => item.receiver.track.kind === 'audio')?.sender; if (sender) localVoiceStream!.getAudioTracks().forEach(track => { void sender.replaceTrack(track); }); });
           joined.state.players.forEach((_remote: any, sessionId: string) => { if (sessionId !== joined.sessionId && !voicePeers.has(sessionId)) createPeer(sessionId); });
           joined.state.players.forEach((_remote: any, sessionId: string) => { if (sessionId !== joined.sessionId && joined.sessionId.localeCompare(sessionId) < 0) void offerPeer(sessionId).catch(error => console.warn('AURA voice offer failed', error)); });
         }
