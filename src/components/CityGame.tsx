@@ -173,12 +173,16 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       setNetworkStatus('Mode local — serveur multijoueur indisponible');
       console.error('AURA multiplayer connection failed', error);
     });
-    const onKeyDown = (e: KeyboardEvent) => { keys[e.key.toLowerCase()] = true; };
+    const onKeyDown = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      if (key === ' ' || key.startsWith('arrow')) e.preventDefault();
+      keys[key] = true;
+    };
     const onKeyUp = (e: KeyboardEvent) => { keys[e.key.toLowerCase()] = false; };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
 
-    const touch = { forward: false, back: false, left: false, right: false };
+    const touch = { forward: false, back: false, left: false, right: false, sprint: false };
     const bindTouch = (id: string, key: keyof typeof touch) => {
       const el = document.getElementById(id);
       if (!el) return;
@@ -190,10 +194,15 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     };
     const cleanTouch = [
       bindTouch('move-forward', 'forward'), bindTouch('move-back', 'back'),
-      bindTouch('move-left', 'left'), bindTouch('move-right', 'right')
+      bindTouch('move-left', 'left'), bindTouch('move-right', 'right'), bindTouch('move-sprint', 'sprint')
     ];
 
+    const jumpButton = document.getElementById('move-jump');
+    const jumpTouch = () => { if (grounded) { verticalVelocity = 6.2; grounded = false; } };
+    jumpButton?.addEventListener('pointerdown', jumpTouch);
     const clock = new THREE.Clock();
+    let verticalVelocity = 0;
+    let grounded = true;
     let frame = 0;
     let lastNetworkUpdate = 0;
     const animate = () => {
@@ -202,10 +211,22 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       const forward = (keys.w || keys.z || keys.arrowup || touch.forward ? 1 : 0) - (keys.s || keys.arrowdown || touch.back ? 1 : 0);
       const side = (keys.d || keys.arrowright || touch.right ? 1 : 0) - (keys.a || keys.q || keys.arrowleft || touch.left ? 1 : 0);
       const direction = new THREE.Vector3(side, 0, forward);
+      const sprinting = keys.shift || touch.sprint;
+      if ((keys[' '] || keys.space) && grounded) {
+        verticalVelocity = 6.2;
+        grounded = false;
+      }
       if (direction.lengthSq() > 0) {
         direction.normalize();
-        player.position.addScaledVector(direction, delta * 8);
+        player.position.addScaledVector(direction, delta * (sprinting ? 12 : 7));
         player.rotation.y = Math.atan2(direction.x, direction.z);
+      }
+      verticalVelocity -= 18 * delta;
+      player.position.y += verticalVelocity * delta;
+      if (player.position.y <= 0) {
+        player.position.y = 0;
+        verticalVelocity = 0;
+        grounded = true;
       }
       player.position.x = THREE.MathUtils.clamp(player.position.x, -100, 100);
       player.position.z = THREE.MathUtils.clamp(player.position.z, -100, 100);
@@ -237,6 +258,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('resize', resize);
       cleanTouch.forEach(fn => fn?.());
+      jumpButton?.removeEventListener('pointerdown', jumpTouch);
       scene.traverse(obj => {
         if (obj instanceof THREE.Mesh) {
           obj.geometry.dispose();
@@ -256,10 +278,11 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       <div><strong>AURA <span>RP</span></strong><small>VILLE LIBRE · PROTOTYPE</small></div>
       <button className="hud-exit" onClick={onExit}>QUITTER</button>
     </div>
-    <div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD ou flèches directionnelles</span><small>{username} · {networkStatus}</small></div>
+    <div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD · MAJ courir · ESPACE sauter</span><small>{username} · {networkStatus}</small></div>
     <div className="touch-pad">
-      <button id="move-forward">▲</button>
-      <div><button id="move-left">◀</button><button id="move-back">▼</button><button id="move-right">▶</button></div>
+      <button id="move-forward" aria-label="Avancer">▲</button>
+      <div><button id="move-left" aria-label="Gauche">◀</button><button id="move-back" aria-label="Reculer">▼</button><button id="move-right" aria-label="Droite">▶</button></div>
+      <div className="touch-actions"><button id="move-sprint" aria-label="Courir">🏃</button><button id="move-jump" aria-label="Sauter">⬆</button></div>
     </div>
     <div ref={mountRef} className="three-host" />
   </div>;
