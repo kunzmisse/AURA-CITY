@@ -5,6 +5,8 @@ import { createClient } from "@supabase/supabase-js";
 import { AuraRoom } from "./AuraRoom.js";
 import { supabase } from "./supabase.js";
 
+const authClient = supabase;
+
 const port = Number(process.env.PORT ?? 2567);
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
