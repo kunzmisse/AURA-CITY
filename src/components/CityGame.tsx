@@ -208,6 +208,48 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       scene.add(post);
     });
 
+    // Repères urbains : station-service et bâtiment municipal, construits avec géométries partagées.
+    const civicBlue = new THREE.MeshStandardMaterial({ color: 0x126fc0, roughness: 0.62, metalness: 0.12 });
+    const civicGlass = new THREE.MeshStandardMaterial({ color: 0x1b5674, emissive: 0x092a43, emissiveIntensity: 0.32, metalness: 0.25, roughness: 0.25 });
+    const civicWhite = new THREE.MeshStandardMaterial({ color: 0xc9d9e8, roughness: 0.8 });
+    const civicDark = new THREE.MeshStandardMaterial({ color: 0x14283b, roughness: 0.7 });
+    const addBox = (w: number, h: number, d: number, material: THREE.Material, x: number, y: number, z: number) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+      mesh.position.set(x, y, z);
+      scene.add(mesh);
+      return mesh;
+    };
+
+    // Petite station-service à proximité de l'axe est : auvent, pompes et boutique vitrée.
+    addBox(15, 0.5, 11, civicDark, 27, 0.25, -28);
+    addBox(8, 3.2, 6, civicWhite, 30, 1.85, -28);
+    addBox(8.2, 0.18, 6.2, civicBlue, 30, 3.55, -28);
+    addBox(0.12, 1.8, 5.7, civicGlass, 25.95, 1.8, -28);
+    addBox(0.12, 1.8, 5.7, civicGlass, 34.05, 1.8, -28);
+    addBox(12, 0.35, 7, civicBlue, 27, 4.1, -28);
+    addBox(12, 0.22, 7, civicDark, 27, 3.82, -28);
+    for (let i = 0; i < 3; i += 1) {
+      const px = 23 + i * 4;
+      addBox(0.85, 1.5, 0.75, civicWhite, px, 0.95, -22.8);
+      addBox(0.62, 0.48, 0.12, civicBlue, px, 1.7, -22.35);
+      addBox(0.12, 0.75, 0.12, civicDark, px + 0.34, 1.0, -22.8);
+    }
+    const fuelSign = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.4, 1.6), civicBlue);
+    fuelSign.position.set(36, 1.3, -28);
+    scene.add(fuelSign);
+
+    // Bâtiment municipal identifiable par son entrée monumentale et son fronton.
+    addBox(13, 7, 9, civicWhite, -29, 3.5, 32);
+    addBox(13.5, 0.35, 9.5, civicBlue, -29, 7.1, 32);
+    addBox(6, 3.8, 0.35, civicGlass, -29, 2.1, 27.35);
+    addBox(2.2, 3.2, 0.55, civicDark, -29, 1.6, 26.95);
+    for (let i = 0; i < 4; i += 1) {
+      const column = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 4.1, 8), civicWhite);
+      column.position.set(-34 + i * 3.3, 2.05, 26.7);
+      scene.add(column);
+    }
+    addBox(7, 0.35, 0.5, civicBlue, -29, 6.0, 26.7);
+
     const buildingColliders: Array<{ minX: number; maxX: number; minZ: number; maxZ: number }> = [];
     // Matériaux partagés entre les bâtiments : évite de recréer des centaines d'objets GPU.
     const buildingMats = [0x243b59, 0x1b2d49, 0x30445e, 0x182941, 0x26344a].map(
