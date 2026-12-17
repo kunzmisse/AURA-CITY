@@ -1456,9 +1456,11 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
       magazines[id] -= 1;
       updateWeaponHud();
-      const direction = new THREE.Vector3();
-      camera.getWorldDirection(direction);
-      const start = camera.position.clone();
+      const cameraDirection = new THREE.Vector3();
+      camera.getWorldDirection(cameraDirection);
+      const cameraTarget = camera.position.clone().addScaledVector(cameraDirection, 65);
+      const start = weaponVisual.getWorldPosition(new THREE.Vector3());
+      const direction = cameraTarget.clone().sub(start).normalize();
       const end = start.clone().addScaledVector(direction, 65);
       const ray = new THREE.Raycaster(start, direction, 0, 65);
       const hits = ray.intersectObjects(scene.children, true).filter(hit => !player.getObjectById(hit.object.id) && !vehicle.getObjectById(hit.object.id));
