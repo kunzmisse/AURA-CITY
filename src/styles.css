@@ -96,3 +96,21 @@
 .showcase-social .showcase-copy{right:130px;bottom:25px}
 @media(max-width:900px){.showcase-grid{grid-template-columns:1fr 1fr;grid-template-rows:250px 230px 230px}.showcase-world{grid-row:span 2}.showcase-heading{align-items:flex-start;flex-direction:column;gap:12px}}
 @media(max-width:600px){.aura-showcase{padding:65px 5vw}.showcase-grid{grid-template-columns:1fr;grid-template-rows:290px 240px 220px 240px 250px 230px}.showcase-world{grid-row:auto}.showcase-heading h2{font-size:52px}.showcase-social .showcase-copy{right:130px}}
+
+
+/* Shared proximity chat for the live AURA City room */
+.aura-chat-panel{position:absolute;z-index:5;right:22px;bottom:22px;width:310px;height:275px;display:flex;flex-direction:column;background:linear-gradient(145deg,rgba(10,13,31,.96),rgba(7,12,24,.94));border:1px solid #a879ff70;border-radius:10px;box-shadow:0 12px 40px #0009;backdrop-filter:blur(14px);overflow:hidden}
+.aura-chat-head{height:39px;flex:0 0 39px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;border-bottom:1px solid #a879ff35}
+.aura-chat-head b{font:800 12px 'Barlow Condensed';letter-spacing:1.2px;color:#fff}
+.aura-chat-head span{font-size:7px;letter-spacing:1px;color:#bd9cff}
+.aura-chat-log{flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin;scrollbar-color:#7146aa transparent}
+.aura-chat-line{display:grid;grid-template-columns:auto 1fr;gap:7px;align-items:start;font-size:10px;line-height:1.5;color:#d9d8e8;overflow-wrap:anywhere}
+.aura-chat-line b{color:#c4a3ff;font-size:9px}
+.aura-chat-line.system{color:#9eabc4;font-style:italic}
+.aura-chat-line.system b{color:#70dfff}
+.aura-chat-compose{display:flex;gap:6px;padding:8px;border-top:1px solid #a879ff30}
+.aura-chat-compose input{min-width:0;flex:1;background:#080d1c;border:1px solid #51416f;border-radius:5px;padding:9px;color:white;font:10px 'DM Sans';outline:none}
+.aura-chat-compose input:focus{border-color:#b58aff}
+.aura-chat-compose button{border:1px solid #a879ff;background:#7135c7;color:white;border-radius:5px;padding:0 9px;font-size:8px;font-weight:800;letter-spacing:.5px}
+@media(max-width:850px){.aura-chat-panel{right:12px;top:200px;bottom:auto;width:min(245px,58vw);height:190px}.aura-chat-head{height:32px;flex-basis:32px}.aura-chat-log{padding:7px;gap:5px}.aura-chat-line{font-size:9px}.aura-chat-compose{padding:6px}.aura-chat-compose input{padding:7px}.aura-chat-compose button{font-size:7px;padding:0 6px}}
+@media(max-width:600px){.aura-chat-panel{top:185px;width:52vw;height:175px}.aura-chat-head b{font-size:10px}.aura-chat-head span{font-size:6px}}
