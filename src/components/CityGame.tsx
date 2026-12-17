@@ -186,6 +186,78 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     window.addEventListener('keyup', onKeyUp);
 
     const touch = { forward: false, back: false, left: false, right: false, sprint: false };
+    let joystickX = 0;
+    let joystickY = 0;
+    let joystickPointer: number | null = null;
+    const joystick = document.getElementById('aura-joystick');
+    const joystickKnob = document.getElementById('aura-joystick-knob');
+    const updateJoystick = (event: PointerEvent) => {
+      if (!joystick || joystickPointer !== event.pointerId) return;
+      const rect = joystick.getBoundingClientRect();
+      const dx = event.clientX - (rect.left + rect.width / 2);
+      const dy = event.clientY - (rect.top + rect.height / 2);
+      const radius = rect.width * 0.34;
+      const length = Math.min(1, Math.hypot(dx, dy) / radius);
+      const angle = Math.atan2(dy, dx);
+      joystickX = Math.cos(angle) * length;
+      joystickY = -Math.sin(angle) * length;
+      if (joystickKnob) {
+        joystickKnob.style.transform = `translate(calc(-50% + ${joystickX * radius}px), calc(-50% - ${joystickY * radius}px))`;
+      }
+    };
+    const stopJoystick = (event: PointerEvent) => {
+      if (joystickPointer !== event.pointerId) return;
+      joystickPointer = null;
+      joystickX = 0;
+      joystickY = 0;
+      if (joystickKnob) joystickKnob.style.transform = 'translate(-50%, -50%)';
+    };
+    const startJoystick = (event: PointerEvent) => {
+      event.preventDefault();
+      joystickPointer = event.pointerId;
+      joystick?.setPointerCapture(event.pointerId);
+      updateJoystick(event);
+    };
+    joystick?.addEventListener('pointerdown', startJoystick);
+    joystick?.addEventListener('pointermove', updateJoystick);
+    joystick?.addEventListener('pointerup', stopJoystick);
+    joystick?.addEventListener('pointercancel', stopJoystick);
+
+    let tiltEnabled = false;
+    let tiltBaseBeta: number | null = null;
+    let tiltBaseGamma: number | null = null;
+    let tiltForward = 0;
+    let tiltSide = 0;
+    const tiltButton = document.getElementById('aura-tilt-toggle');
+    const onDeviceOrientation = (event: DeviceOrientationEvent) => {
+      if (!tiltEnabled || event.beta === null || event.gamma === null) return;
+      if (tiltBaseBeta === null || tiltBaseGamma === null) {
+        tiltBaseBeta = event.beta;
+        tiltBaseGamma = event.gamma;
+      }
+      const deadZone = 4;
+      const normalizeTilt = (value: number) => Math.abs(value) < deadZone ? 0 : THREE.MathUtils.clamp((value - Math.sign(value) * deadZone) / 22, -1, 1);
+      tiltForward = normalizeTilt(event.beta - tiltBaseBeta);
+      tiltSide = normalizeTilt(event.gamma - tiltBaseGamma);
+    };
+    const enableTilt = async () => {
+      try {
+        const orientation = DeviceOrientationEvent as typeof DeviceOrientationEvent & { requestPermission?: () => Promise<'granted' | 'denied'> };
+        if (typeof orientation.requestPermission === 'function') {
+          const permission = await orientation.requestPermission();
+          if (permission !== 'granted') throw new Error('Permission capteur refusée');
+        }
+        tiltBaseBeta = null;
+        tiltBaseGamma = null;
+        tiltEnabled = true;
+        tiltButton?.classList.add('is-active');
+        if (tiltButton) tiltButton.textContent = 'Inclinaison activée';
+        window.addEventListener('deviceorientation', onDeviceOrientation);
+      } catch {
+        if (tiltButton) tiltButton.textContent = 'Capteur indisponible';
+      }
+    };
+    tiltButton?.addEventListener('click', enableTilt);
     const bindTouch = (id: string, key: keyof typeof touch) => {
       const el = document.getElementById(id);
       if (!el) return;
@@ -239,8 +311,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const animate = () => {
       frame = requestAnimationFrame(animate);
       const delta = Math.min(clock.getDelta(), 0.05);
-      const forward = (keys.w || keys.z || keys.arrowup || touch.forward ? 1 : 0) - (keys.s || keys.arrowdown || touch.back ? 1 : 0);
-      const side = (keys.d || keys.arrowright || touch.right ? 1 : 0) - (keys.a || keys.q || keys.arrowleft || touch.left ? 1 : 0);
+      const forward = THREE.MathUtils.clamp((keys.w || keys.z || keys.arrowup || touch.forward ? 1 : 0) - (keys.s || keys.arrowdown || touch.back ? 1 : 0) + joystickY + tiltForward, -1, 1);
+      const side = THREE.MathUtils.clamp((keys.d || keys.arrowright || touch.right ? 1 : 0) - (keys.a || keys.q || keys.arrowleft || touch.left ? 1 : 0) + joystickX + tiltSide, -1, 1);
       const direction = new THREE.Vector3(side, 0, forward);
       const sprinting = keys.shift || touch.sprint;
       if ((keys[' '] || keys.space) && grounded) {
@@ -303,6 +375,12 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('resize', resize);
+      window.removeEventListener('deviceorientation', onDeviceOrientation);
+      tiltButton?.removeEventListener('click', enableTilt);
+      joystick?.removeEventListener('pointerdown', startJoystick);
+      joystick?.removeEventListener('pointermove', updateJoystick);
+      joystick?.removeEventListener('pointerup', stopJoystick);
+      joystick?.removeEventListener('pointercancel', stopJoystick);
       renderer.domElement.removeEventListener('pointerdown', onCameraPointerDown);
       renderer.domElement.removeEventListener('pointermove', onCameraPointerMove);
       renderer.domElement.removeEventListener('pointerup', onCameraPointerUp);
@@ -331,9 +409,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     <div className="game-minimap" aria-label="Mini-carte de la ville"><span className="map-label">AURA CITY</span><i className="map-road map-road-one"/><i className="map-road map-road-two"/><i className="map-road map-road-three"/><b id="aura-map-player" /></div>
     <div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD · MAJ courir · ESPACE sauter · Glisse pour tourner la caméra</span><small>{username} · {networkStatus}</small></div>
     <div className="touch-pad">
-      <button id="move-forward" aria-label="Avancer">▲</button>
-      <div><button id="move-left" aria-label="Gauche">◀</button><button id="move-back" aria-label="Reculer">▼</button><button id="move-right" aria-label="Droite">▶</button></div>
-      <div className="touch-actions"><button id="move-sprint" aria-label="Courir">🏃</button><button id="move-jump" aria-label="Sauter">⬆</button></div>
+      <div id="aura-joystick" className="aura-joystick" aria-label="Joystick de déplacement"><span className="joystick-cross horizontal"/><span className="joystick-cross vertical"/><b id="aura-joystick-knob"/></div>
+      <div className="touch-actions"><button id="move-sprint" aria-label="Courir">🏃</button><button id="move-jump" aria-label="Sauter">⬆</button><button id="aura-tilt-toggle" aria-label="Activer le contrôle par inclinaison">📱 Incliner</button></div>
     </div>
     <div ref={mountRef} className="three-host" />
   </div>;
