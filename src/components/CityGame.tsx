@@ -956,6 +956,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     let playerCharacter: any = null;
     let playerMixer: THREE.AnimationMixer | null = null;
     let playerLocomotion: any = null;
+    let weaponHandBone: THREE.Bone | null = null;
+    let weaponUpperArmBone: THREE.Bone | null = null;
+    let weaponForearmBone: THREE.Bone | null = null;
+    let aiming = false;
     const remoteAnimators = new Map<string, AraAnimator>();
 
     const createAuraCharacter = async (data: Record<string, unknown>) => {
@@ -1018,6 +1022,29 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         }
       });
       root.add(character.scene);
+      if (!remoteId) {
+        const boneByNames = (names: string[]) => {
+          let found: THREE.Bone | null = null;
+          character.scene.traverse((object: THREE.Object3D) => {
+            if (!(object instanceof THREE.Bone) || found) return;
+            const name = object.name.toLowerCase().replace(/[^a-z]/g, '');
+            if (names.some(candidate => name.includes(candidate))) found = object;
+          });
+          return found;
+        };
+        weaponHandBone = boneByNames(['mixamorigrighthand', 'righthand', 'handr']);
+        weaponUpperArmBone = boneByNames(['mixamorigrightarm', 'rightupperarm', 'upperarmr']);
+        weaponForearmBone = boneByNames(['mixamorigrightforearm', 'rightforearm', 'forearmr']);
+        if (weaponHandBone) {
+          player.remove(weaponVisual);
+          weaponHandBone.add(weaponVisual);
+          weaponVisual.position.set(0, 0, 0.04);
+          weaponVisual.rotation.set(-Math.PI / 2, 0, 0);
+          console.info('AURA weapon attached to right hand bone', weaponHandBone.name);
+        } else {
+          console.warn('AURA right hand bone not found; using shoulder-level weapon mount.');
+        }
+      }
       const mixer = new THREE.AnimationMixer(character.scene);
       const locomotion = character.locomotion(mixer);
       const animator: AraAnimator = { character, mixer, locomotion, speed: 0 };
@@ -1157,6 +1184,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       if (key === 'f') refuelVehicle();
       if (key === 'g') toggleTownHall();
       if (key === 'r') reloadWeapon();
+      if (key === 'q') aiming = !aiming;
       if (key === '1') equipWeapon('pistol');
       if (key === '2') equipWeapon('ak47');
       if (key === '3') equipWeapon('smg');
@@ -1352,6 +1380,12 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const weaponButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-weapon]'));
     const reloadButton = document.getElementById('aura-reload') as HTMLButtonElement | null;
     const fireButton = document.getElementById('aura-fire');
+    const aimButton = document.getElementById('aura-aim');
+    const startAiming = (event: Event) => { event.preventDefault(); aiming = true; };
+    const stopAiming = () => { aiming = false; };
+    aimButton?.addEventListener('pointerdown', startAiming);
+    aimButton?.addEventListener('pointerup', stopAiming);
+    aimButton?.addEventListener('pointerleave', stopAiming);
     const weaponVisual = new THREE.Group();
     weaponVisual.position.set(0.32, 1.22, 0.3);
     player.add(weaponVisual);
@@ -1440,10 +1474,12 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     };
     const startFiring = (event: Event) => {
       event.preventDefault();
+      if (event instanceof PointerEvent && event.button === 2) { aiming = true; return; }
       shooting = true;
       fireShot();
     };
-    const stopFiring = () => { shooting = false; };
+    const stopFiring = () => { shooting = false; aiming = false; };
+    renderer.domElement.addEventListener('contextmenu', event => event.preventDefault());
     renderer.domElement.addEventListener('pointerdown', startFiring);
     renderer.domElement.addEventListener('pointerup', stopFiring);
     renderer.domElement.addEventListener('pointercancel', stopFiring);
@@ -1628,15 +1664,21 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         });
       }
       const cameraSettings = cameraModes[cameraMode];
-      const cameraDistance = cameraSettings.distance;
+      const cameraDistance = aiming && !driving ? 2.65 : cameraSettings.distance;
       const cameraFocus = driving ? vehicle.position : player.position;
+      const shoulder = aiming && !driving ? 0.62 : 0;
       const target = new THREE.Vector3(
-        cameraFocus.x + Math.sin(cameraYaw) * cameraDistance,
-        cameraFocus.y + cameraSettings.height + cameraPitch,
-        cameraFocus.z + Math.cos(cameraYaw) * cameraDistance
+        cameraFocus.x + Math.sin(cameraYaw) * cameraDistance + Math.cos(cameraYaw) * shoulder,
+        cameraFocus.y + (aiming && !driving ? 1.55 : cameraSettings.height) + cameraPitch,
+        cameraFocus.z + Math.cos(cameraYaw) * cameraDistance - Math.sin(cameraYaw) * shoulder
       );
       camera.position.lerp(target, 1 - Math.pow(0.001, delta));
-      camera.lookAt(cameraFocus.x, driving ? 1.05 : 1.3, cameraFocus.z);
+      camera.lookAt(cameraFocus.x + Math.sin(cameraYaw) * 0.35, driving ? 1.05 : (aiming ? 1.42 : 1.3), cameraFocus.z + Math.cos(cameraYaw) * 0.35);
+      if (weaponUpperArmBone && weaponForearmBone) {
+        weaponUpperArmBone.rotation.x = aiming ? -0.72 : 0;
+        weaponUpperArmBone.rotation.z = aiming ? -0.42 : 0;
+        weaponForearmBone.rotation.x = aiming ? -0.58 : 0;
+      }
       renderer.render(scene, camera);
     };
     animate();
@@ -1661,6 +1703,9 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       fireButton?.removeEventListener('pointerdown', startFiring);
       fireButton?.removeEventListener('pointerup', stopFiring);
       fireButton?.removeEventListener('pointerleave', stopFiring);
+      aimButton?.removeEventListener('pointerdown', startAiming);
+      aimButton?.removeEventListener('pointerup', stopAiming);
+      aimButton?.removeEventListener('pointerleave', stopAiming);
       weaponToggle?.removeEventListener('click', toggleWeaponPanel);
       weaponClose?.removeEventListener('click', closeWeaponPanel);
       reloadButton?.removeEventListener('click', reloadWeapon);
@@ -1774,10 +1819,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         </div><footer className="aura-map-footer"><span>CARTE DU MONDE JOUABLE · ZOOM + / −</span><button onClick={() => setMapOpen(false)}>RETOURNER EN VILLE</button></footer>
       </div>
     </div>}
-    <div className="aura-chat-panel"><div className="aura-chat-head"><b>CHAT · AURA CITY</b><span>PROXIMITÉ VILLE</span></div><div id="aura-chat-log" className="aura-chat-log"><div className="aura-chat-line system"><b>AURA CITY</b><span>Bienvenue dans la ville. Respecte les règles RP.</span></div></div><div className="aura-chat-compose"><input id="aura-chat-input" maxLength={180} placeholder="Écrire un message..." aria-label="Message de chat"/><button id="aura-chat-send" type="button">ENVOYER</button></div></div><div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD · MAJ courir · ESPACE sauter · E entrer/sortir · F faire le plein · G mairie · Glisse pour tourner la caméra</span><small>{username} · {networkStatus}</small></div>
+    <div className="aura-chat-panel"><div className="aura-chat-head"><b>CHAT · AURA CITY</b><span>PROXIMITÉ VILLE</span></div><div id="aura-chat-log" className="aura-chat-log"><div className="aura-chat-line system"><b>AURA CITY</b><span>Bienvenue dans la ville. Respecte les règles RP.</span></div></div><div className="aura-chat-compose"><input id="aura-chat-input" maxLength={180} placeholder="Écrire un message..." aria-label="Message de chat"/><button id="aura-chat-send" type="button">ENVOYER</button></div></div><div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD · MAJ courir · ESPACE sauter · Q viser · E entrer/sortir · F faire le plein · G mairie · Glisse pour tourner la caméra</span><small>{username} · {networkStatus}</small></div>
     <div className="touch-pad">
       <div id="aura-joystick" className="aura-joystick" aria-label="Joystick de déplacement"><span className="joystick-cross horizontal"/><span className="joystick-cross vertical"/><b id="aura-joystick-knob"/></div>
-      <div className="touch-actions"><button id="move-sprint" aria-label="Courir">🏃</button><button id="move-jump" aria-label="Sauter">⬆</button><button id="aura-fire" aria-label="Tirer">TIRER</button><button id="aura-vehicle-toggle" aria-label="Entrer ou sortir du véhicule">🚗 Entrer</button><button id="aura-refuel-toggle" aria-label="Faire le plein">⛽ Essence</button><button id="aura-townhall-toggle" aria-label="Accéder à la mairie">🏛️ Mairie</button><button id="aura-tilt-toggle" aria-label="Activer le contrôle par inclinaison">📱 Incliner</button></div>
+      <div className="touch-actions"><button id="move-sprint" aria-label="Courir">🏃</button><button id="move-jump" aria-label="Sauter">⬆</button><button id="aura-aim" aria-label="Viser">VISER</button><button id="aura-fire" aria-label="Tirer">TIRER</button><button id="aura-vehicle-toggle" aria-label="Entrer ou sortir du véhicule">🚗 Entrer</button><button id="aura-refuel-toggle" aria-label="Faire le plein">⛽ Essence</button><button id="aura-townhall-toggle" aria-label="Accéder à la mairie">🏛️ Mairie</button><button id="aura-tilt-toggle" aria-label="Activer le contrôle par inclinaison">📱 Incliner</button></div>
     </div>
     <div ref={mountRef} className="three-host" />
   </div>;
