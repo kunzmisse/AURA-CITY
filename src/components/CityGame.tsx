@@ -107,13 +107,13 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const hairStyle = typeof appearance?.hair === 'string' ? appearance.hair : 'short';
     const hair = new THREE.Mesh(
       hairStyle === 'curly' ? new THREE.SphereGeometry(0.31, 14, 10) : new THREE.SphereGeometry(0.275, 16, 10),
-      new THREE.MeshStandardMaterial({ color: 0x29202a, roughness: 0.9 })
+      new THREE.MeshStandardMaterial({ color: typeof appearance?.hairColor === 'string' ? appearance.hairColor : '#29202a', roughness: 0.9 })
     );
     hair.position.set(0, hairStyle === 'shaved' ? 2.08 : 2.12, 0);
     hair.scale.set(1, hairStyle === 'shaved' ? 0.18 : hairStyle === 'curly' ? 0.8 : 0.55, hairStyle === 'long' ? 1.25 : 1);
     if (hairStyle !== 'shaved') player.add(hair);
     if (hairStyle === 'long') {
-      const backHair = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.42, 4, 8), new THREE.MeshStandardMaterial({ color: 0x29202a }));
+      const backHair = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.42, 4, 8), new THREE.MeshStandardMaterial({ color: typeof appearance?.hairColor === 'string' ? appearance.hairColor : '#29202a' }));
       backHair.position.set(0, 1.78, -0.2);
       player.add(backHair);
     }
