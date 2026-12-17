@@ -970,6 +970,19 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     let weaponForearmBone: THREE.Bone | null = null;
     let aiming = false;
     const remoteAnimators = new Map<string, AraAnimator>();
+    let localVoiceStream: MediaStream | null = null;
+    const voicePeers = new Map<string, RTCPeerConnection>();
+    const voiceAudio = new Map<string, HTMLAudioElement>();
+    let syncVoicePeers = () => {};
+    let cleanupVoice = () => {};
+    const closeVoicePeer = (sessionId: string, notify = false) => {
+      const peer = voicePeers.get(sessionId);
+      if (notify && room) room.send('voice-end', { target: sessionId });
+      peer?.close();
+      voicePeers.delete(sessionId);
+      const audio = voiceAudio.get(sessionId);
+      if (audio) { audio.pause(); audio.srcObject = null; audio.remove(); voiceAudio.delete(sessionId); }
+    };
 
     const createAuraCharacter = async (data: Record<string, unknown>) => {
       const gender = data.gender === 'female' ? 'female' : 'male';
@@ -1106,6 +1119,68 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const network = new Client(serverUrl);
     network.joinOrCreate('aura_city', { token: accessToken, appearance }).then((joined: any) => {
       room = joined;
+      const voiceButton = document.getElementById('aura-voice-button') as HTMLButtonElement | null;
+      const setVoiceLabel = (label: string, active = false) => { if (voiceButton) { voiceButton.textContent = label; voiceButton.classList.toggle('is-talking', active); } };
+      const sendSignal = (target: string, signal: unknown) => joined.send('voice-signal', { target, signal });
+      const createPeer = (remoteId: string) => {
+        const existing = voicePeers.get(remoteId); if (existing) return existing;
+        const peer = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+        voicePeers.set(remoteId, peer);
+        if (localVoiceStream) localVoiceStream.getAudioTracks().forEach(track => peer.addTrack(track, localVoiceStream!));
+        peer.onicecandidate = event => { if (event.candidate) sendSignal(remoteId, { candidate: event.candidate }); };
+        peer.ontrack = event => {
+          let audio = voiceAudio.get(remoteId);
+          if (!audio) { audio = document.createElement('audio'); audio.autoplay = true; audio.playsInline = true; audio.style.display = 'none'; document.body.appendChild(audio); voiceAudio.set(remoteId, audio); }
+          audio.srcObject = event.streams[0] || new MediaStream([event.track]); void audio.play().catch(() => undefined);
+        };
+        peer.onconnectionstatechange = () => { if (peer.connectionState === 'failed' || peer.connectionState === 'closed') closeVoicePeer(remoteId); };
+        return peer;
+      };
+      const offerPeer = async (remoteId: string) => {
+        const peer = createPeer(remoteId);
+        if (peer.signalingState !== 'stable') return;
+        const offer = await peer.createOffer(); await peer.setLocalDescription(offer);
+        sendSignal(remoteId, { description: peer.localDescription });
+      };
+      const onVoiceSignal = async (message: any) => {
+        const remoteId = typeof message?.from === 'string' ? message.from : ''; const signal = message?.signal;
+        if (!remoteId || !signal || typeof signal !== 'object') return;
+        try {
+          const peer = createPeer(remoteId);
+          if (signal.description) {
+            await peer.setRemoteDescription(signal.description);
+            if (signal.description.type === 'offer') { const answer = await peer.createAnswer(); await peer.setLocalDescription(answer); sendSignal(remoteId, { description: peer.localDescription }); }
+          } else if (signal.candidate) { await peer.addIceCandidate(signal.candidate); }
+        } catch (error) { console.warn('AURA voice signaling error', error); closeVoicePeer(remoteId); }
+      };
+      joined.onMessage('voice-signal', onVoiceSignal);
+      joined.onMessage('voice-end', (message: any) => { if (typeof message?.from === 'string') closeVoicePeer(message.from); });
+      syncVoicePeers = () => {
+        if (!localVoiceStream) return;
+        joined.state.players.forEach((remote: any, sessionId: string) => {
+          if (sessionId === joined.sessionId) return;
+          const dx = Number(remote.x) - player.position.x; const dz = Number(remote.z) - player.position.z;
+          if (dx * dx + dz * dz > 100) { if (voicePeers.has(sessionId)) closeVoicePeer(sessionId, true); return; }
+          if (joined.sessionId.localeCompare(sessionId) < 0 && !voicePeers.has(sessionId)) void offerPeer(sessionId).catch(error => console.warn('AURA voice offer failed', error));
+        });
+      };
+      const startTalking = async (event: Event) => {
+        event.preventDefault();
+        if (!localVoiceStream) {
+          if (!navigator.mediaDevices?.getUserMedia) { setVoiceLabel('Micro indisponible'); return; }
+          try { localVoiceStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }); }
+          catch { setVoiceLabel('Autorise le micro'); return; }
+          voicePeers.forEach(peer => localVoiceStream!.getAudioTracks().forEach(track => { if (!peer.getSenders().some(sender => sender.track === track)) peer.addTrack(track, localVoiceStream!); }));
+          joined.state.players.forEach((_remote: any, sessionId: string) => { if (sessionId !== joined.sessionId && !voicePeers.has(sessionId)) createPeer(sessionId); });
+          joined.state.players.forEach((_remote: any, sessionId: string) => { if (sessionId !== joined.sessionId && joined.sessionId.localeCompare(sessionId) < 0) void offerPeer(sessionId).catch(error => console.warn('AURA voice offer failed', error)); });
+        }
+        localVoiceStream.getAudioTracks().forEach(track => { track.enabled = true; });
+        setVoiceLabel('🎙 VOUS PARLEZ · RELÂCHER POUR COUPER', true); syncVoicePeers();
+      };
+      const stopTalking = () => { localVoiceStream?.getAudioTracks().forEach(track => { track.enabled = false; }); setVoiceLabel('🎙 MAINTENIR POUR PARLER'); };
+      voiceButton?.addEventListener('pointerdown', startTalking); voiceButton?.addEventListener('pointerup', stopTalking);
+      voiceButton?.addEventListener('pointercancel', stopTalking); voiceButton?.addEventListener('pointerleave', stopTalking); window.addEventListener('pointerup', stopTalking);
+      cleanupVoice = () => { voiceButton?.removeEventListener('pointerdown', startTalking); voiceButton?.removeEventListener('pointerup', stopTalking); voiceButton?.removeEventListener('pointercancel', stopTalking); voiceButton?.removeEventListener('pointerleave', stopTalking); window.removeEventListener('pointerup', stopTalking); voicePeers.forEach((_peer, id) => closeVoicePeer(id)); localVoiceStream?.getTracks().forEach(track => track.stop()); };
       setNetworkStatus(`Connecté · ${joined.state.players.size} joueur(s)`);
       joined.onMessage('chat', (message: { username?: string; text?: string }) => {
         addChatLine(message.username || 'Joueur', message.text || '');
@@ -1545,6 +1620,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     renderer.domElement.addEventListener('pointercancel', onCameraPointerUp);
     let frame = 0;
     let lastNetworkUpdate = 0;
+    let lastVoiceSync = 0;
     // Départ en plein jour. Le cycle alterne jour et nuit toutes les 20 minutes.
     // Le lever/coucher du soleil est progressif sur une minute autour de chaque changement.
     let dayNightElapsed = 0;
@@ -1681,6 +1757,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           rotation: player.rotation.y, moving: direction.lengthSq() > 0, running: sprinting
         });
       }
+      if (room && performance.now() - lastVoiceSync > 500) { lastVoiceSync = performance.now(); syncVoicePeers(); }
       const cameraSettings = cameraModes[cameraMode];
       const cameraDistance = aiming && !driving ? 2.65 : cameraSettings.distance;
       const cameraFocus = driving ? vehicle.position : player.position;
@@ -1768,6 +1845,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           materials.forEach(m => m.dispose());
         }
       });
+      cleanupVoice();
       room?.leave();
       remotePlayers.forEach(avatar => {
         scene.remove(avatar);
@@ -1819,6 +1897,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     </div>
     <div id="aura-ammo-hud" className="aura-ammo-hud">PISTOLET · 10 / 50</div>
     <div id="aura-speedometer" className="aura-speedometer">À PIED</div><div id="aura-fuel-status" className="aura-fuel-status">RÉSERVOIR · 100%</div>
+    <button id="aura-voice-button" className="aura-voice-button" type="button" aria-label="Maintenir pour parler">🎙 MAINTENIR POUR PARLER</button>
     <button className="aura-map-open" onClick={() => setMapOpen(true)}><span>⌖</span> CARTE</button>
     <div className="game-minimap" aria-label="Mini-carte de la ville"><span className="map-label">AURA CITY</span><i className="map-road map-road-one"/><i className="map-road map-road-two"/><i className="map-road map-road-three"/><b id="aura-map-player" /></div>
     {mapOpen && <div className="aura-map-overlay">
