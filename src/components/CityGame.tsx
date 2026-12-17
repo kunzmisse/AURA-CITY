@@ -700,10 +700,11 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const closeCameraPanel = () => cameraPanel?.classList.remove('is-open');
     cameraToggle?.addEventListener('click', toggleCameraPanel);
     cameraClose?.addEventListener('click', closeCameraPanel);
-    cameraOptions.forEach(option => option.addEventListener('click', () => {
-      const mode = option.dataset.cameraMode;
+    const onCameraModeClick = (event: Event) => {
+      const mode = (event.currentTarget as HTMLButtonElement).dataset.cameraMode;
       if (mode && mode in cameraModes) applyCameraMode(mode as keyof typeof cameraModes);
-    }));
+    };
+    cameraOptions.forEach(option => option.addEventListener('click', onCameraModeClick));
     applyCameraMode(cameraMode);
     const garagePanel = document.getElementById('aura-garage-panel');
     const garageToggle = document.getElementById('aura-garage-toggle');
@@ -883,7 +884,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       refuelButton?.removeEventListener('click', refuelVehicle);
       cameraToggle?.removeEventListener('click', toggleCameraPanel);
       cameraClose?.removeEventListener('click', closeCameraPanel);
-      cameraOptions.forEach(option => option.replaceWith(option.cloneNode(true)));
+      cameraOptions.forEach(option => option.removeEventListener('click', onCameraModeClick));
       garageToggle?.removeEventListener('click', toggleGarage);
       garageClose?.removeEventListener('click', closeGarage);
       garagePrevious?.removeEventListener('click', previousVehicle);
