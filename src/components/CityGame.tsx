@@ -452,6 +452,20 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     let fuelLevel = 100;
     const fuelStatus = document.getElementById('aura-fuel-status');
     const refuelButton = document.getElementById('aura-refuel-toggle');
+    const townHallButton = document.getElementById('aura-townhall-toggle');
+    const townHallPanel = document.getElementById('aura-townhall-panel');
+    const townHallStatus = document.getElementById('aura-townhall-status');
+    const townHallPosition = new THREE.Vector3(-29, 0, 22.5);
+    const toggleTownHall = () => {
+      const position = driving ? vehicle.position : player.position;
+      if (position.distanceTo(townHallPosition) > 8 || driving) {
+        if (townHallStatus) townHallStatus.textContent = driving ? 'Descends du véhicule pour accéder à la mairie.' : 'Approche de l’entrée de la mairie.';
+        return;
+      }
+      townHallPanel?.classList.toggle('is-open');
+    };
+    townHallButton?.addEventListener('click', toggleTownHall);
+    document.getElementById('aura-townhall-close')?.addEventListener('click', () => townHallPanel?.classList.remove('is-open'));
     const stationPosition = new THREE.Vector3(27, 0, -23);
     const refuelVehicle = () => {
       const atStation = vehicle.position.distanceTo(stationPosition) < 8;
@@ -523,6 +537,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       const key = e.key.toLowerCase();
       if (key === 'e') toggleVehicle();
       if (key === 'f') refuelVehicle();
+      if (key === 'g') toggleTownHall();
       if (key === ' ' || key.startsWith('arrow')) e.preventDefault();
       keys[key] = true;
     };
@@ -709,6 +724,13 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       const side = THREE.MathUtils.clamp((keys.d || keys.arrowright || touch.right ? 1 : 0) - (keys.a || keys.q || keys.arrowleft || touch.left ? 1 : 0) + joystickX + tiltSide, -1, 1);
       const direction = new THREE.Vector3(side, 0, forward);
       const sprinting = keys.shift || touch.sprint;
+      const currentPosition = driving ? vehicle.position : player.position;
+      const nearTownHall = !driving && currentPosition.distanceTo(townHallPosition) < 8;
+      if (townHallButton) {
+        townHallButton.textContent = nearTownHall ? '🏛️ Ouvrir la mairie' : '🏛️ Mairie';
+        townHallButton.classList.toggle('is-available', nearTownHall);
+      }
+      if (townHallStatus && !townHallPanel?.classList.contains('is-open')) townHallStatus.textContent = nearTownHall ? 'Tu es devant l’entrée. Appuie sur G ou le bouton Mairie.' : 'Approche de l’entrée principale pour accéder aux services.';
       if (driving) {
         const throttle = fuelLevel > 0 ? forward : 0;
         vehicleSpeed += throttle * delta * 10;
@@ -802,6 +824,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       cleanTouch.forEach(fn => fn?.());
       jumpButton?.removeEventListener('pointerdown', jumpTouch);
       vehicleButton?.removeEventListener('click', toggleVehicle);
+      townHallButton?.removeEventListener('click', toggleTownHall);
       refuelButton?.removeEventListener('click', refuelVehicle);
       garageToggle?.removeEventListener('click', toggleGarage);
       garageClose?.removeEventListener('click', closeGarage);
@@ -827,6 +850,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       <div><strong>AURA <span>RP</span></strong><small>VILLE LIBRE · PROTOTYPE</small></div>
       <div className="game-top-actions"><button id="aura-garage-toggle" className="hud-garage">GARAGE</button><button className="hud-exit" onClick={onExit}>QUITTER</button></div>
     </div>
+    <div id="aura-townhall-panel" className="aura-townhall-panel"><div className="townhall-head"><span>NEBULA STUDIO · SERVICES MUNICIPAUX</span><button id="aura-townhall-close" aria-label="Fermer la mairie">✕</button></div><div className="townhall-icon">🏛️</div><h2>MAIRIE D’AURA CITY</h2><p id="aura-townhall-status">Approche de l’entrée principale pour accéder aux services.</p><div className="townhall-service"><b>INFORMATIONS CITOYENNES</b><span>Accueil et renseignements sur les quartiers de la ville.</span></div><div className="townhall-service"><b>EMPLOI & VIE LOCALE</b><span>Les inscriptions aux métiers seront disponibles dans une prochaine mise à jour.</span></div><div className="townhall-service"><b>LOGEMENT & DOCUMENTS</b><span>Les démarches persistantes seront ajoutées avec le système de profil serveur.</span></div><button id="aura-townhall-close-bottom" className="townhall-confirm" onClick={() => document.getElementById('aura-townhall-panel')?.classList.remove('is-open')}>FERMER</button></div>
     <div id="aura-garage-panel" className="aura-garage-panel">
       <div className="garage-panel-head"><span>NEBULA STUDIO · VÉHICULES</span><button id="aura-garage-close" aria-label="Fermer le garage">✕</button></div>
       <div className="garage-preview-icon">🚘</div>
@@ -837,10 +861,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       <button id="aura-garage-select" className="garage-confirm">SORTIR CE VÉHICULE</button>
     </div>
     <div id="aura-speedometer" className="aura-speedometer">À PIED</div><div id="aura-fuel-status" className="aura-fuel-status">RÉSERVOIR · 100%</div><div className="game-minimap" aria-label="Mini-carte de la ville"><span className="map-label">AURA CITY</span><i className="map-road map-road-one"/><i className="map-road map-road-two"/><i className="map-road map-road-three"/><b id="aura-map-player" /></div>
-    <div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD · MAJ courir · ESPACE sauter · E entrer/sortir · F faire le plein à la station · Glisse pour tourner la caméra</span><small>{username} · {networkStatus}</small></div>
+    <div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD · MAJ courir · ESPACE sauter · E entrer/sortir · F faire le plein · G mairie · Glisse pour tourner la caméra</span><small>{username} · {networkStatus}</small></div>
     <div className="touch-pad">
       <div id="aura-joystick" className="aura-joystick" aria-label="Joystick de déplacement"><span className="joystick-cross horizontal"/><span className="joystick-cross vertical"/><b id="aura-joystick-knob"/></div>
-      <div className="touch-actions"><button id="move-sprint" aria-label="Courir">🏃</button><button id="move-jump" aria-label="Sauter">⬆</button><button id="aura-vehicle-toggle" aria-label="Entrer ou sortir du véhicule">🚗 Entrer</button><button id="aura-refuel-toggle" aria-label="Faire le plein">⛽ Essence</button><button id="aura-tilt-toggle" aria-label="Activer le contrôle par inclinaison">📱 Incliner</button></div>
+      <div className="touch-actions"><button id="move-sprint" aria-label="Courir">🏃</button><button id="move-jump" aria-label="Sauter">⬆</button><button id="aura-vehicle-toggle" aria-label="Entrer ou sortir du véhicule">🚗 Entrer</button><button id="aura-refuel-toggle" aria-label="Faire le plein">⛽ Essence</button><button id="aura-townhall-toggle" aria-label="Accéder à la mairie">🏛️ Mairie</button><button id="aura-tilt-toggle" aria-label="Activer le contrôle par inclinaison">📱 Incliner</button></div>
     </div>
     <div ref={mountRef} className="three-host" />
   </div>;
