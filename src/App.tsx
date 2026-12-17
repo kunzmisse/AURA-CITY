@@ -373,6 +373,8 @@ export default function App() {
           <label>MOT DE PASSE<input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 caractères minimum" minLength={8} required/></label>
           <button className="btn-primary btn-large full" disabled={busy}>{busy?'PATIENTE...':authMode==='signup'?'CRÉER MON COMPTE':'ME CONNECTER'} <ArrowRight size={17}/></button>
         </form>
+        <div className="social-auth-divider"><span>OU CONTINUER AVEC</span></div>
+        <div className="social-auth-buttons"><button type="button" disabled={busy} onClick={() => signInSocial('google')}><b>G</b> Google</button><button type="button" disabled={busy} onClick={() => signInSocial('facebook')}><b>f</b> Facebook</button><button type="button" disabled={busy} onClick={() => signInSocial('discord')}><b>◉</b> Discord</button></div>
         {message && <p className="form-message">{message}</p>}
         {!isSupabaseConfigured && <p className="config-note"><LockKeyhole size={14}/> Authentification en attente de la configuration des variables Supabase.</p>}
         <small className="auth-foot">En continuant, tu acceptes les règles de la communauté AURA RP.</small>
