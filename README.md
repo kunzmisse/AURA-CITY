@@ -71,6 +71,7 @@ Dans le tableau de bord Supabase, ouvre **SQL Editor > New query**.
 
 Ces scripts créent les profils, les personnages, les signalements et les affectations de métiers persistantes. Les rôles, l'argent et les données sensibles sont protégés contre les modifications directes par un joueur connecté.
 4. Crée une troisième requête SQL et exécute le fichier `supabase/migrations/202612170003_aura_jobs.sql`. Il crée l'historique des métiers et les fonctions sécurisées d'affectation.
+5. Crée une quatrième requête SQL et exécute `supabase/migrations/202612170004_aura_job_missions.sql`. Elle ajoute les premières missions temporisées et un portefeuille AURA séparé, crédité uniquement par une fonction SQL. Cette version est un prototype : elle ne vérifie pas encore un trajet ou une destination côté serveur.
 
 Après avoir créé ton compte fondateur et confirmé l'adresse e-mail, ouvre SQL Editor et exécute cette requête en remplaçant l'adresse par celle du compte que tu viens réellement de vérifier :
 
