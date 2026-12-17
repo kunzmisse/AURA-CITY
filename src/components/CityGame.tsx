@@ -87,6 +87,36 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         scene.add(bulb);
       }
     }
+    // Marquages routiers : lignes axiales, séparations de voies et flèches directionnelles.
+    const lanePaint = new THREE.MeshBasicMaterial({ color: 0xe7edf5 });
+    const centerPaint = new THREE.MeshBasicMaterial({ color: 0xf3c96b });
+    for (let z = -96; z <= 96; z += 12) {
+      const dash = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.035, 5.2), centerPaint);
+      dash.position.set(0, 0.055, z);
+      scene.add(dash);
+      for (const x of [-4.6, 4.6]) {
+        const divider = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.03, 3.8), lanePaint);
+        divider.position.set(x, 0.052, z + 1.5);
+        scene.add(divider);
+      }
+    }
+    for (let x = -96; x <= 96; x += 12) {
+      const dash = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.035, 0.11), lanePaint);
+      dash.position.set(x, 0.055, 0);
+      scene.add(dash);
+    }
+    // Flèches peintes au sol avant le carrefour.
+    const arrowMat = new THREE.MeshBasicMaterial({ color: 0xdbe7f3, side: THREE.DoubleSide });
+    for (const z of [-17, 17]) {
+      for (const x of [-5.2, 5.2]) {
+        const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.48, 1.45, 3), arrowMat);
+        arrow.rotation.x = Math.PI / 2;
+        arrow.rotation.z = z < 0 ? Math.PI : 0;
+        arrow.position.set(x, 0.085, z);
+        scene.add(arrow);
+      }
+    }
+
     // Passages piétons au carrefour central.
     const crossingMat = new THREE.MeshBasicMaterial({ color: 0xd7e6f4 });
     for (let i = -5; i <= 5; i++) {
