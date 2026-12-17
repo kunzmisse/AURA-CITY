@@ -121,6 +121,61 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
     }
 
+    // Palmiers tropicaux pour donner à AURA City une identité de grande ville côtière.
+    const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x806044, roughness: 1 });
+    const palmLeafMat = new THREE.MeshStandardMaterial({ color: 0x247c55, roughness: 0.9, side: THREE.DoubleSide });
+    const palmCrownMat = new THREE.MeshStandardMaterial({ color: 0x35a66b, roughness: 0.9 });
+    const palmPositions = [
+      [-13.4, -82], [13.4, -82], [-13.4, -42], [13.4, -42],
+      [-13.4, 42], [13.4, 42], [-13.4, 82], [13.4, 82],
+      [-48, -12], [48, 12], [-78, 12], [78, -12]
+    ];
+    palmPositions.forEach(([x, z]) => {
+      const palm = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.34, 5.2, 9), palmTrunkMat);
+      trunk.position.y = 2.6;
+      trunk.rotation.z = x < 0 ? -0.035 : 0.035;
+      trunk.castShadow = true;
+      palm.add(trunk);
+      const crown = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), palmCrownMat);
+      crown.position.y = 5.15;
+      palm.add(crown);
+      for (let leaf = 0; leaf < 8; leaf++) {
+        const angle = (leaf / 8) * Math.PI * 2;
+        const frond = new THREE.Mesh(new THREE.ConeGeometry(0.2, 3.2, 5, 1), palmLeafMat);
+        frond.position.set(Math.cos(angle) * 1.15, 5.05 - (leaf % 2) * 0.12, Math.sin(angle) * 1.15);
+        frond.rotation.z = -Math.cos(angle) * 0.9;
+        frond.rotation.x = Math.sin(angle) * 0.9;
+        frond.rotation.y = -angle;
+        palm.add(frond);
+      }
+      palm.position.set(x, 0, z);
+      scene.add(palm);
+    });
+
+    // Petits immeubles de skyline en arrière-plan pour fermer l'horizon de la métropole.
+    const skylineMats = [0x14243a, 0x1b2b45, 0x20344f].map(color =>
+      new THREE.MeshStandardMaterial({ color, roughness: 0.86, metalness: 0.12 })
+    );
+    for (let i = 0; i < 24; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const x = side * (104 + (i % 3) * 4);
+      const z = -96 + Math.floor(i / 2) * 17;
+      const width = 7 + (i % 4) * 2;
+      const depth = 8 + (i % 3) * 2;
+      const height = 18 + ((i * 13) % 35);
+      const tower = new THREE.Mesh(
+        new THREE.BoxGeometry(width, height, depth),
+        skylineMats[i % skylineMats.length]
+      );
+      tower.position.set(x, height / 2, z);
+      tower.castShadow = true;
+      scene.add(tower);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(width * 0.62, 1.1, depth * 0.62), frameMat);
+      roof.position.set(x, height + 0.55, z);
+      scene.add(roof);
+    }
+
     // Arrêts de bus urbains près du carrefour : abri, banc et panneau lumineux.
     const shelterMetal = new THREE.MeshStandardMaterial({ color: 0x25394f, metalness: 0.62, roughness: 0.38 });
     const shelterGlass = new THREE.MeshStandardMaterial({ color: 0x75c9e8, transparent: true, opacity: 0.22, roughness: 0.18 });
