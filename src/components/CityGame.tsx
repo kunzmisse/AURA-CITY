@@ -1099,28 +1099,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         scene.add(avatar);
         remotePlayers.set(sessionId, avatar);
         const applyRemoteState = () => {
-          const remoteGender = remote.gender === 'female' ? 'female' : 'male';
-          if (humanModels[remoteGender] && avatar.userData.gender !== remoteGender) {
-            installHumanModel(avatar, remoteGender, sessionId);
-            const model = avatar.children.find(child => child.name === 'aura-rigged-human');
-            if (model) model.name = 'aura-rigged-human';
-          }
           avatar.position.set(remote.x, remote.y || 0, remote.z);
           avatar.rotation.y = remote.rotation;
           const remoteAnimator = remoteAnimators.get(sessionId);
           if (remoteAnimator) remoteAnimator.speed = remote.running ? 3.5 : remote.moving ? 1.3 : 0;
-          avatar.traverse((object) => {
-            if (!(object instanceof THREE.Mesh)) return;
-            const materials = Array.isArray(object.material) ? object.material : [object.material];
-            materials.forEach((material: THREE.Material) => {
-              if (!(material instanceof THREE.MeshStandardMaterial)) return;
-              if (material.name === 'aura-skin') material.color.set(remote.skinTone || '#c88962');
-              if (material.name === 'aura-top') material.color.set(remote.outfitColor || '#263b58');
-              if (material.name === 'aura-pants') material.color.set(remote.pantsColor || '#202a3a');
-              if (material.name === 'aura-shoes') material.color.set(remote.shoeColor || '#f1f1ed');
-              if (material.name === 'aura-hair') material.color.set(remote.hairColor || '#29202a');
-            });
-          });
         };
         createAuraCharacter({
           gender: remote.gender === 'female' ? 'female' : 'male',
