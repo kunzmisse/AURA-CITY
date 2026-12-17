@@ -1185,7 +1185,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       if (key === 'f') refuelVehicle();
       if (key === 'g') toggleTownHall();
       if (key === 'r') reloadWeapon();
-      if (key === 'q') aiming = !aiming;
+      if (key === 'b') aiming = !aiming;
       if (key === '1') equipWeapon('pistol');
       if (key === '2') equipWeapon('ak47');
       if (key === '3') equipWeapon('smg');
@@ -1507,6 +1507,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     let previousPointerX = 0;
     let previousPointerY = 0;
     const onCameraPointerDown = (event: PointerEvent) => {
+      if (event.pointerType === 'mouse' && event.button === 0) return;
       cameraPointer = event.pointerId;
       previousPointerX = event.clientX;
       previousPointerY = event.clientY;
@@ -1797,7 +1798,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         <button type="button" data-weapon="pistol"><b>🔫 PISTOLET</b><small>10 balles · coup par coup</small></button>
         <button type="button" data-weapon="ak47"><b>AK-47</b><small>30 balles · automatique</small></button>
         <button type="button" data-weapon="smg"><b>MITRAILLETTE</b><small>40 balles · automatique</small></button>
-        <button type="button" data-weapon="rifle"><b>FUSIL</b><small>30 balles · coup par coup</small></button>
+        <button type="button" data-weapon="rifle"><b>FUSIL</b><small>30 balles · automatique</small></button>
       </div>
       <div id="aura-weapon-status" className="weapon-status">Pistolet · chargeur 10 balles</div>
       <button id="aura-reload" className="weapon-reload" type="button">RECHARGER · R</button>
@@ -1822,7 +1823,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         </div><footer className="aura-map-footer"><span>CARTE DU MONDE JOUABLE · ZOOM + / −</span><button onClick={() => setMapOpen(false)}>RETOURNER EN VILLE</button></footer>
       </div>
     </div>}
-    <div className="aura-chat-panel"><div className="aura-chat-head"><b>CHAT · AURA CITY</b><span>PROXIMITÉ VILLE</span></div><div id="aura-chat-log" className="aura-chat-log"><div className="aura-chat-line system"><b>AURA CITY</b><span>Bienvenue dans la ville. Respecte les règles RP.</span></div></div><div className="aura-chat-compose"><input id="aura-chat-input" maxLength={180} placeholder="Écrire un message..." aria-label="Message de chat"/><button id="aura-chat-send" type="button">ENVOYER</button></div></div><div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD · MAJ courir · ESPACE sauter · Q viser · E entrer/sortir · F faire le plein · G mairie · Glisse pour tourner la caméra</span><small>{username} · {networkStatus}</small></div>
+    <div className="aura-chat-panel"><div className="aura-chat-head"><b>CHAT · AURA CITY</b><span>PROXIMITÉ VILLE</span></div><div id="aura-chat-log" className="aura-chat-log"><div className="aura-chat-line system"><b>AURA CITY</b><span>Bienvenue dans la ville. Respecte les règles RP.</span></div></div><div className="aura-chat-compose"><input id="aura-chat-input" maxLength={180} placeholder="Écrire un message..." aria-label="Message de chat"/><button id="aura-chat-send" type="button">ENVOYER</button></div></div><div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD · MAJ courir · ESPACE sauter · B viser (clic droit maintenu) · E entrer/sortir · F faire le plein · G mairie · Glisse pour tourner la caméra</span><small>{username} · {networkStatus}</small></div>
     <div className="touch-pad">
       <div id="aura-joystick" className="aura-joystick" aria-label="Joystick de déplacement"><span className="joystick-cross horizontal"/><span className="joystick-cross vertical"/><b id="aura-joystick-knob"/></div>
       <div className="touch-actions"><button id="move-sprint" aria-label="Courir">🏃</button><button id="move-jump" aria-label="Sauter">⬆</button><button id="aura-aim" aria-label="Viser">VISER</button><button id="aura-fire" aria-label="Tirer">TIRER</button><button id="aura-vehicle-toggle" aria-label="Entrer ou sortir du véhicule">🚗 Entrer</button><button id="aura-refuel-toggle" aria-label="Faire le plein">⛽ Essence</button><button id="aura-townhall-toggle" aria-label="Accéder à la mairie">🏛️ Mairie</button><button id="aura-tilt-toggle" aria-label="Activer le contrôle par inclinaison">📱 Incliner</button></div>
