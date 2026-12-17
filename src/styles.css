@@ -283,3 +283,7 @@ main:not(.page-admin)>.admin-section{display:none}
 .social-auth-buttons button b{font-size:15px;color:#c49bff}
 .social-auth-buttons button:disabled{opacity:.55}
 @media(max-width:700px){.nav-links button{width:100%;text-align:left;padding:12px 4px}.dedicated-page{min-height:calc(100vh - 66px);padding:28px 18px}.dedicated-page>p{font-size:13px}.social-auth-buttons{grid-template-columns:1fr}}
+
+.social-auth-compact{gap:5px;margin-top:8px}
+.social-auth-compact button{min-height:32px;font-size:9px;padding:5px 2px;background:#100c20;border-color:#594174}
+.showcase-login .social-auth-compact button{color:#e6d9f7}
