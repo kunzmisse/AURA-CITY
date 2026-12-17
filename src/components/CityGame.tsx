@@ -715,10 +715,13 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         if (avatar) {
           scene.remove(avatar);
           avatar.traverse(object => {
-            if (object instanceof THREE.Mesh || object instanceof THREE.Sprite) {
-              object.geometry?.dispose?.();
+            if (object instanceof THREE.Mesh) {
+              object.geometry.dispose();
               const material = object.material;
               (Array.isArray(material) ? material : [material]).forEach((item: THREE.Material) => item.dispose());
+            } else if (object instanceof THREE.Sprite) {
+              object.material.map?.dispose();
+              object.material.dispose();
             }
           });
           remotePlayers.delete(sessionId);
