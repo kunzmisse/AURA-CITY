@@ -809,15 +809,15 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           rotation: player.rotation.y, moving: direction.lengthSq() > 0
         });
       }
-      const cameraDistance = 7;
+      const cameraDistance = 6.5;
       const cameraFocus = driving ? vehicle.position : player.position;
       const target = new THREE.Vector3(
         cameraFocus.x + Math.sin(cameraYaw) * cameraDistance,
-        3.2 + cameraPitch,
+        2.55 + cameraPitch,
         cameraFocus.z + Math.cos(cameraYaw) * cameraDistance
       );
       camera.position.lerp(target, 1 - Math.pow(0.001, delta));
-      camera.lookAt(cameraFocus.x, driving ? 1.05 : 1.2, cameraFocus.z);
+      camera.lookAt(cameraFocus.x, driving ? 0.95 : 1.15, cameraFocus.z);
       renderer.render(scene, camera);
     };
     animate();
