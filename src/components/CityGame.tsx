@@ -169,6 +169,45 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       scene.add(dash);
     }
 
+    // Panneaux de quartier : repères visuels légers le long de l'avenue principale.
+    const districtLabels = [
+      { z: -72, title: 'NORTH DISTRICT', subtitle: 'QUARTIER NORD', color: '#087bff' },
+      { z: 0, title: 'AURA DOWNTOWN', subtitle: 'CENTRE-VILLE', color: '#00c8ff' },
+      { z: 72, title: 'SOUTH DISTRICT', subtitle: 'QUARTIER SUD', color: '#13a887' }
+    ];
+    districtLabels.forEach(({ z, title, subtitle, color }) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 192;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = '#071426';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 8;
+        ctx.strokeRect(5, 5, 502, 182);
+        ctx.fillStyle = color;
+        ctx.font = 'bold 42px Arial';
+        ctx.fillText(title, 24, 82);
+        ctx.fillStyle = '#d9efff';
+        ctx.font = '24px Arial';
+        ctx.fillText(subtitle, 26, 132);
+        ctx.fillStyle = '#8daac8';
+        ctx.font = '16px Arial';
+        ctx.fillText('AURA RP  •  NEBULA STUDIO', 26, 164);
+      }
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      const boardMaterial = new THREE.MeshBasicMaterial({ map: texture });
+      const board = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 1.32), boardMaterial);
+      board.position.set(13.1, 3.2, z);
+      board.rotation.y = -Math.PI / 2;
+      scene.add(board);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 3.1, 7), poleMat);
+      post.position.set(13.1, 1.55, z);
+      scene.add(post);
+    });
+
     const buildingColliders: Array<{ minX: number; maxX: number; minZ: number; maxZ: number }> = [];
     // Matériaux partagés entre les bâtiments : évite de recréer des centaines d'objets GPU.
     const buildingMats = [0x243b59, 0x1b2d49, 0x30445e, 0x182941, 0x26344a].map(
