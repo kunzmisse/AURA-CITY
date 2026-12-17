@@ -397,12 +397,27 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       return mesh;
     };
 
-    // Baskets avec semelles, jambes et bassin.
+    // Jambes articulées autour des hanches pour une marche et une course animées.
+    const animatedLegs: THREE.Group[] = [];
     for (const side of [-1, 1]) {
-      addPart(new THREE.BoxGeometry(0.29, 0.075, 0.43), shoeMaterial, [side * 0.145, 0.105, 0.075]);
-      addPart(new THREE.BoxGeometry(0.29, 0.055, 0.39), detailMaterial, [side * 0.145, 0.065, 0.065]);
-      addPart(new THREE.CapsuleGeometry(0.105, 0.48, 5, 9), pantsMaterial, [side * 0.145, 0.43, 0]);
-      addPart(new THREE.SphereGeometry(0.13, 12, 10), pantsMaterial, [side * 0.145, 0.72, 0]);
+      const leg = new THREE.Group();
+      leg.position.set(0, 0.78, 0);
+      player.add(leg);
+      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.48, 5, 9), pantsMaterial);
+      thigh.position.set(side * 0.145, -0.35, 0);
+      thigh.castShadow = true;
+      leg.add(thigh);
+      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), pantsMaterial);
+      knee.position.set(side * 0.145, -0.06, 0);
+      leg.add(knee);
+      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.075, 0.43), shoeMaterial);
+      shoe.position.set(side * 0.145, -0.675, 0.075);
+      shoe.castShadow = true;
+      leg.add(shoe);
+      const sole = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.055, 0.39), detailMaterial);
+      sole.position.set(side * 0.145, -0.715, 0.065);
+      leg.add(sole);
+      animatedLegs.push(leg);
     }
     addPart(new THREE.BoxGeometry(0.43, 0.22, 0.25), pantsMaterial, [0, 0.78, 0]);
 
@@ -421,12 +436,25 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       addPart(new THREE.BoxGeometry(0.34, 0.09, 0.035), detailMaterial, [0, 1.08, 0.255]); // poche streetwear
       addPart(new THREE.BoxGeometry(0.045, 0.23, 0.03), detailMaterial, [0, 1.27, 0.258]); // zip
     }
+    // Bras articulés aux épaules, avec manches et mains dans le même groupe.
+    const animatedArms: THREE.Group[] = [];
     for (const side of [-1, 1]) {
-      const sleeve = addPart(new THREE.CapsuleGeometry(0.105, 0.43, 5, 9), topMaterial, [side * 0.37, 1.22, 0], [1, 1, 1]);
+      const arm = new THREE.Group();
+      arm.position.set(side * 0.275, 1.48, 0);
+      player.add(arm);
+      const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), topMaterial);
+      shoulder.position.set(0, 0, 0);
+      arm.add(shoulder);
+      const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.43, 5, 9), topMaterial);
+      sleeve.position.set(side * 0.095, -0.26, 0);
       sleeve.rotation.z = side * -0.16;
-      const hand = addPart(new THREE.SphereGeometry(0.095, 12, 10), skinMaterial, [side * 0.405, 0.91, 0.015]);
+      sleeve.castShadow = true;
+      arm.add(sleeve);
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 10), skinMaterial);
+      hand.position.set(side * 0.13, -0.57, 0.015);
       hand.scale.set(0.82, 1.12, 0.82);
-      addPart(new THREE.SphereGeometry(0.105, 12, 10), topMaterial, [side * 0.275, 1.48, 0]);
+      arm.add(hand);
+      animatedArms.push(arm);
     }
     addPart(new THREE.CylinderGeometry(0.085, 0.095, 0.13, 12), skinMaterial, [0, 1.66, 0]);
 
@@ -854,6 +882,21 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         townHallButton.classList.toggle('is-available', nearTownHall);
       }
       if (townHallStatus && !townHallPanel?.classList.contains('is-open')) townHallStatus.textContent = nearTownHall ? 'Tu es devant l’entrée. Appuie sur G ou le bouton Mairie.' : 'Approche de l’entrée principale pour accéder aux services.';
+      const movingOnFoot = !driving && direction.lengthSq() > 0.001;
+      const gaitSpeed = sprinting ? 13 : 9;
+      const gait = clock.elapsedTime * gaitSpeed;
+      const gaitAmount = movingOnFoot ? (sprinting ? 0.72 : 0.48) : 0;
+      animatedLegs.forEach((leg, index) => {
+        const phase = gait + (index === 0 ? 0 : Math.PI);
+        leg.rotation.x = Math.cos(phase) * gaitAmount;
+      });
+      animatedArms.forEach((arm, index) => {
+        const phase = gait + (index === 0 ? Math.PI : 0);
+        arm.rotation.x = movingOnFoot ? Math.cos(phase) * gaitAmount * 0.78 : Math.sin(clock.elapsedTime * 2 + index) * 0.025;
+        arm.rotation.z = movingOnFoot ? (index === 0 ? -1 : 1) * 0.06 : 0;
+      });
+      player.position.y += movingOnFoot ? Math.abs(Math.sin(gait * 2)) * (sprinting ? 0.055 : 0.03) : 0;
+
       if (driving) {
         const throttle = fuelLevel > 0 ? forward : 0;
         vehicleSpeed += throttle * delta * 10;
