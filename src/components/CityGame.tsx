@@ -1,0 +1,189 @@
+import { useEffect, useRef } from 'react';
+import * as THREE from 'three';
+
+type Props = { onExit: () => void };
+
+export default function CityGame({ onExit }: Props) {
+  const mountRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const host = mountRef.current;
+    if (!host) return;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x071226);
+    scene.fog = new THREE.Fog(0x071226, 42, 155);
+
+    const camera = new THREE.PerspectiveCamera(65, host.clientWidth / host.clientHeight, 0.1, 260);
+    camera.position.set(0, 5, 9);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(host.clientWidth, host.clientHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    host.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0x9fcaff, 0x182338, 2.1));
+    const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+    sun.position.set(-25, 45, 20);
+    sun.castShadow = true;
+    scene.add(sun);
+
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(220, 220),
+      new THREE.MeshStandardMaterial({ color: 0x182538, roughness: 0.95 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x111923, roughness: 0.9 });
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(18, 210), roadMat);
+    road.rotation.x = -Math.PI / 2;
+    road.position.y = 0.015;
+    scene.add(road);
+    const crossRoad = new THREE.Mesh(new THREE.PlaneGeometry(210, 14), roadMat);
+    crossRoad.rotation.x = -Math.PI / 2;
+    crossRoad.position.y = 0.02;
+    scene.add(crossRoad);
+
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0x42caff });
+    for (let z = -95; z <= 95; z += 12) {
+      const dash = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.025, 5), lineMat);
+      dash.position.set(0, 0.06, z);
+      scene.add(dash);
+    }
+
+    const buildingMats = [0x243b59, 0x1b2d49, 0x30445e, 0x182941, 0x26344a].map(
+      color => new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.15 })
+    );
+    for (let x = -5; x <= 5; x++) {
+      for (let z = -5; z <= 5; z++) {
+        if (Math.abs(x) < 2 && Math.abs(z) < 2) continue;
+        const side = x < 0 ? -1 : 1;
+        const width = 4 + Math.random() * 5;
+        const depth = 4 + Math.random() * 5;
+        const height = 5 + Math.random() * 24;
+        const bx = x * 15 + side * 4;
+        const bz = z * 15;
+        const building = new THREE.Mesh(
+          new THREE.BoxGeometry(width, height, depth),
+          buildingMats[Math.floor(Math.random() * buildingMats.length)]
+        );
+        building.position.set(bx, height / 2, bz);
+        building.castShadow = true;
+        building.receiveShadow = true;
+        scene.add(building);
+
+        const windows = new THREE.Mesh(
+          new THREE.BoxGeometry(width * 0.72, 0.12, 0.08),
+          new THREE.MeshBasicMaterial({ color: 0x42bfff })
+        );
+        for (let wy = 2.2; wy < height - 1; wy += 2.4) {
+          const strip = windows.clone();
+          strip.position.set(bx, wy, bz + depth / 2 + 0.045);
+          scene.add(strip);
+        }
+      }
+    }
+
+    const player = new THREE.Group();
+    const body = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.42, 0.85, 5, 10),
+      new THREE.MeshStandardMaterial({ color: 0x12a8ff, roughness: 0.48 })
+    );
+    body.position.y = 1.05;
+    body.castShadow = true;
+    player.add(body);
+    const head = new THREE.Mesh(
+      new THREE.SphereGeometry(0.27, 16, 16),
+      new THREE.MeshStandardMaterial({ color: 0xd7e9ff })
+    );
+    head.position.y = 1.85;
+    player.add(head);
+    player.position.set(0, 0, 0);
+    scene.add(player);
+
+    const keys: Record<string, boolean> = {};
+    const onKeyDown = (e: KeyboardEvent) => { keys[e.key.toLowerCase()] = true; };
+    const onKeyUp = (e: KeyboardEvent) => { keys[e.key.toLowerCase()] = false; };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+
+    const touch = { forward: false, back: false, left: false, right: false };
+    const bindTouch = (id: string, key: keyof typeof touch) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const start = (e: Event) => { e.preventDefault(); touch[key] = true; };
+      const end = () => { touch[key] = false; };
+      el.addEventListener('pointerdown', start);
+      window.addEventListener('pointerup', end);
+      return () => { el.removeEventListener('pointerdown', start); window.removeEventListener('pointerup', end); };
+    };
+    const cleanTouch = [
+      bindTouch('move-forward', 'forward'), bindTouch('move-back', 'back'),
+      bindTouch('move-left', 'left'), bindTouch('move-right', 'right')
+    ];
+
+    const clock = new THREE.Clock();
+    let frame = 0;
+    const animate = () => {
+      frame = requestAnimationFrame(animate);
+      const delta = Math.min(clock.getDelta(), 0.05);
+      const forward = (keys.w || keys.z || keys.arrowup || touch.forward ? 1 : 0) - (keys.s || keys.arrowdown || touch.back ? 1 : 0);
+      const side = (keys.d || keys.arrowright || touch.right ? 1 : 0) - (keys.a || keys.q || keys.arrowleft || touch.left ? 1 : 0);
+      const direction = new THREE.Vector3(side, 0, forward);
+      if (direction.lengthSq() > 0) {
+        direction.normalize();
+        player.position.addScaledVector(direction, delta * 8);
+        player.rotation.y = Math.atan2(direction.x, direction.z);
+      }
+      player.position.x = THREE.MathUtils.clamp(player.position.x, -100, 100);
+      player.position.z = THREE.MathUtils.clamp(player.position.z, -100, 100);
+      const target = new THREE.Vector3(player.position.x, 3.2, player.position.z + 7);
+      camera.position.lerp(target, 1 - Math.pow(0.001, delta));
+      camera.lookAt(player.position.x, 1.2, player.position.z);
+      renderer.render(scene, camera);
+    };
+    animate();
+
+    const resize = () => {
+      if (!host) return;
+      camera.aspect = host.clientWidth / host.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(host.clientWidth, host.clientHeight);
+    };
+    window.addEventListener('resize', resize);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('resize', resize);
+      cleanTouch.forEach(fn => fn?.());
+      scene.traverse(obj => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry.dispose();
+          const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+          materials.forEach(m => m.dispose());
+        }
+      });
+      renderer.dispose();
+      renderer.domElement.remove();
+    };
+  }, []);
+
+  return <div className="game-shell">
+    <div className="game-topbar">
+      <div><strong>AURA <span>RP</span></strong><small>VILLE LIBRE · PROTOTYPE</small></div>
+      <button className="hud-exit" onClick={onExit}>QUITTER</button>
+    </div>
+    <div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD ou flèches directionnelles</span></div>
+    <div className="touch-pad">
+      <button id="move-forward">▲</button>
+      <div><button id="move-left">◀</button><button id="move-back">▼</button><button id="move-right">▶</button></div>
+    </div>
+    <div ref={mountRef} className="three-host" />
+  </div>;
+}
