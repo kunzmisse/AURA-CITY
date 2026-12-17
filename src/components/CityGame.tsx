@@ -1154,6 +1154,11 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       if (key === 'e') toggleVehicle();
       if (key === 'f') refuelVehicle();
       if (key === 'g') toggleTownHall();
+      if (key === 'r') reloadWeapon();
+      if (key === '1') equipWeapon('pistol');
+      if (key === '2') equipWeapon('ak47');
+      if (key === '3') equipWeapon('smg');
+      if (key === '4') equipWeapon('rifle');
       if (key === ' ' || key.startsWith('arrow')) e.preventDefault();
       keys[key] = true;
     };
@@ -1325,6 +1330,128 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     garageNext?.addEventListener('click', nextVehicle);
     garageSelect?.addEventListener('click', selectGarageVehicle);
     applyVehicleSelection(0);
+
+    // Armurerie et munitions : chargeurs de jeu, sans achat réel.
+    const weaponCatalog = [
+      { id: 'pistol', name: 'Pistolet', type: 'Arme de poing', magazine: 10, reserve: 50, interval: 360, automatic: false },
+      { id: 'ak47', name: 'AK-47', type: 'Fusil automatique', magazine: 30, reserve: 120, interval: 105, automatic: true },
+      { id: 'smg', name: 'Mitraillette', type: 'Arme automatique', magazine: 40, reserve: 160, interval: 75, automatic: true },
+      { id: 'rifle', name: 'Fusil', type: 'Fusil', magazine: 30, reserve: 120, interval: 220, automatic: false }
+    ] as const;
+    type WeaponId = typeof weaponCatalog[number]['id'];
+    let selectedWeapon = weaponCatalog[0];
+    const magazines: Record<WeaponId, number> = { pistol: 10, ak47: 30, smg: 40, rifle: 30 };
+    const reserves: Record<WeaponId, number> = { pistol: 50, ak47: 120, smg: 160, rifle: 120 };
+    const weaponPanel = document.getElementById('aura-weapon-panel');
+    const weaponToggle = document.getElementById('aura-weapon-toggle');
+    const weaponClose = document.getElementById('aura-weapon-close');
+    const ammoHud = document.getElementById('aura-ammo-hud');
+    const weaponStatus = document.getElementById('aura-weapon-status');
+    const weaponButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-weapon]'));
+    const reloadButton = document.getElementById('aura-reload');
+    const fireButton = document.getElementById('aura-fire');
+    const weaponVisual = new THREE.Group();
+    weaponVisual.position.set(0.32, 1.22, 0.3);
+    player.add(weaponVisual);
+    const buildWeaponVisual = () => {
+      weaponVisual.clear();
+      const metal = new THREE.MeshStandardMaterial({ color: selectedWeapon.id === 'pistol' ? 0x333b45 : 0x20272d, metalness: 0.82, roughness: 0.28 });
+      const grip = new THREE.MeshStandardMaterial({ color: 0x171b20, roughness: 0.82 });
+      const bodyLength = selectedWeapon.id === 'pistol' ? 0.32 : selectedWeapon.id === 'smg' ? 0.58 : 0.78;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.13, bodyLength), metal);
+      body.position.z = bodyLength * 0.32;
+      weaponVisual.add(body);
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, selectedWeapon.id === 'pistol' ? 0.22 : 0.42, 8), metal);
+      barrel.rotation.x = Math.PI / 2;
+      barrel.position.set(0, 0.015, bodyLength * 0.72);
+      weaponVisual.add(barrel);
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.22, 0.11), grip);
+      handle.position.set(0, -0.15, 0);
+      handle.rotation.x = -0.18;
+      weaponVisual.add(handle);
+      if (selectedWeapon.id !== 'pistol') {
+        const magazine = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.2, 0.13), grip);
+        magazine.position.set(0, -0.15, 0.1);
+        weaponVisual.add(magazine);
+      }
+    };
+    const updateWeaponHud = () => {
+      if (ammoHud) ammoHud.textContent = `${selectedWeapon.name.toUpperCase()} · ${magazines[selectedWeapon.id]} / ${reserves[selectedWeapon.id]}`;
+      weaponButtons.forEach(button => button.classList.toggle('is-selected', button.dataset.weapon === selectedWeapon.id));
+      if (weaponStatus) weaponStatus.textContent = `${selectedWeapon.type} · chargeur ${selectedWeapon.magazine} balles`;
+      if (reloadButton) reloadButton.disabled = reserves[selectedWeapon.id] <= 0 || magazines[selectedWeapon.id] >= selectedWeapon.magazine;
+    };
+    const equipWeapon = (id: string) => {
+      const next = weaponCatalog.find(item => item.id === id);
+      if (!next) return;
+      selectedWeapon = next;
+      buildWeaponVisual();
+      updateWeaponHud();
+    };
+    weaponButtons.forEach(button => button.addEventListener('click', () => equipWeapon(button.dataset.weapon || '')));
+    const toggleWeaponPanel = () => weaponPanel?.classList.toggle('is-open');
+    const closeWeaponPanel = () => weaponPanel?.classList.remove('is-open');
+    weaponToggle?.addEventListener('click', toggleWeaponPanel);
+    weaponClose?.addEventListener('click', closeWeaponPanel);
+    const reloadWeapon = () => {
+      const id = selectedWeapon.id;
+      const missing = selectedWeapon.magazine - magazines[id];
+      const loaded = Math.min(missing, reserves[id]);
+      if (loaded <= 0) {
+        if (weaponStatus) weaponStatus.textContent = 'Plus de munitions de réserve.';
+        return;
+      }
+      magazines[id] += loaded;
+      reserves[id] -= loaded;
+      updateWeaponHud();
+      if (weaponStatus) weaponStatus.textContent = `Recharge terminée · ${loaded} balle(s) ajoutée(s).`;
+    };
+    reloadButton?.addEventListener('click', reloadWeapon);
+    let shooting = false;
+    let nextShotAt = 0;
+    const weaponEffects: Array<{ object: THREE.Object3D; life: number }> = [];
+    const fireShot = () => {
+      if (driving || weaponPanel?.classList.contains('is-open')) return;
+      const id = selectedWeapon.id;
+      if (magazines[id] <= 0) {
+        shooting = false;
+        if (weaponStatus) weaponStatus.textContent = 'Chargeur vide · appuie sur R pour recharger.';
+        return;
+      }
+      magazines[id] -= 1;
+      updateWeaponHud();
+      const direction = new THREE.Vector3();
+      camera.getWorldDirection(direction);
+      const start = camera.position.clone();
+      const end = start.clone().addScaledVector(direction, 65);
+      const ray = new THREE.Raycaster(start, direction, 0, 65);
+      const hits = ray.intersectObjects(scene.children, true).filter(hit => !player.getObjectById(hit.object.id) && !vehicle.getObjectById(hit.object.id));
+      if (hits.length) end.copy(hits[0].point);
+      const tracer = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([start, end]),
+        new THREE.LineBasicMaterial({ color: 0xffd77a, transparent: true, opacity: 0.9 })
+      );
+      scene.add(tracer);
+      weaponEffects.push({ object: tracer, life: 0.075 });
+      nextShotAt = performance.now() + selectedWeapon.interval;
+      if (!selectedWeapon.automatic) shooting = false;
+    };
+    const startFiring = (event: Event) => {
+      event.preventDefault();
+      shooting = true;
+      fireShot();
+    };
+    const stopFiring = () => { shooting = false; };
+    renderer.domElement.addEventListener('pointerdown', startFiring);
+    renderer.domElement.addEventListener('pointerup', stopFiring);
+    renderer.domElement.addEventListener('pointercancel', stopFiring);
+    fireButton?.addEventListener('pointerdown', startFiring);
+    fireButton?.addEventListener('pointerup', stopFiring);
+    fireButton?.addEventListener('pointerleave', stopFiring);
+    window.addEventListener('pointerup', stopFiring);
+    buildWeaponVisual();
+    updateWeaponHud();
+
     const jumpButton = document.getElementById('move-jump');
     const jumpTouch = () => { if (grounded) { verticalVelocity = 6.2; grounded = false; } };
     jumpButton?.addEventListener('pointerdown', jumpTouch);
@@ -1369,6 +1496,22 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       frame = requestAnimationFrame(animate);
       const delta = Math.min(clock.getDelta(), 0.05);
       dayNightElapsed += delta;
+      if (shooting && selectedWeapon.automatic && performance.now() >= nextShotAt) fireShot();
+      for (let i = weaponEffects.length - 1; i >= 0; i -= 1) {
+        const effect = weaponEffects[i];
+        effect.life -= delta;
+        if (effect.object instanceof THREE.Line && effect.object.material instanceof THREE.LineBasicMaterial) {
+          effect.object.material.opacity = Math.max(0, effect.life / 0.075);
+        }
+        if (effect.life <= 0) {
+          scene.remove(effect.object);
+          if (effect.object instanceof THREE.Line) {
+            effect.object.geometry.dispose();
+            (effect.object.material as THREE.Material).dispose();
+          }
+          weaponEffects.splice(i, 1);
+        }
+      }
       const cycleTime = dayNightElapsed % 2400;
       let daylight = 1;
       if (cycleTime >= 1080 && cycleTime < 1200) {
@@ -1509,6 +1652,25 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('resize', resize);
+      window.removeEventListener('pointerup', stopFiring);
+      renderer.domElement.removeEventListener('pointerdown', startFiring);
+      renderer.domElement.removeEventListener('pointerup', stopFiring);
+      renderer.domElement.removeEventListener('pointercancel', stopFiring);
+      fireButton?.removeEventListener('pointerdown', startFiring);
+      fireButton?.removeEventListener('pointerup', stopFiring);
+      fireButton?.removeEventListener('pointerleave', stopFiring);
+      weaponToggle?.removeEventListener('click', toggleWeaponPanel);
+      weaponClose?.removeEventListener('click', closeWeaponPanel);
+      reloadButton?.removeEventListener('click', reloadWeapon);
+      weaponButtons.forEach(button => button.replaceWith(button.cloneNode(true)));
+      weaponEffects.forEach(effect => {
+        scene.remove(effect.object);
+        if (effect.object instanceof THREE.Line) {
+          effect.object.geometry.dispose();
+          (effect.object.material as THREE.Material).dispose();
+        }
+      });
+      renderer.domElement.removeEventListener('pointermove', onCameraPointerMove);
       window.removeEventListener('deviceorientation', onDeviceOrientation);
       tiltButton?.removeEventListener('click', enableTilt);
       joystick?.removeEventListener('pointerdown', startJoystick);
@@ -1567,7 +1729,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
   return <div className="game-shell">
     <div className="game-topbar">
       <div><strong>AURA <span>RP</span></strong><small>VILLE LIBRE · PROTOTYPE</small></div>
-      <div className="game-top-actions"><button id="aura-camera-toggle" className="hud-garage">CAMÉRA</button><button id="aura-garage-toggle" className="hud-garage">GARAGE</button><button className="hud-exit" onClick={onExit}>QUITTER</button></div>
+      <div className="game-top-actions"><button id="aura-camera-toggle" className="hud-garage">CAMÉRA</button><button id="aura-garage-toggle" className="hud-garage">GARAGE</button><button id="aura-weapon-toggle" className="hud-garage">ARMES</button><button className="hud-exit" onClick={onExit}>QUITTER</button></div>
     </div>
     <div id="aura-camera-panel" className="aura-camera-panel"><div className="camera-panel-head"><span>RÉGLAGES · CAMÉRA</span><button id="aura-camera-close" aria-label="Fermer les réglages caméra">✕</button></div><p>Choisis la distance de vue qui te convient.</p><div className="camera-mode-options"><button type="button" data-camera-mode="close" aria-pressed="false"><b>PROCHE</b><small>Personnage plus grand</small></button><button type="button" data-camera-mode="standard" aria-pressed="true"><b>STANDARD</b><small>Vue équilibrée</small></button><button type="button" data-camera-mode="far" aria-pressed="false"><b>ÉLOIGNÉE</b><small>Plus de visibilité</small></button></div></div>\n    <div id="aura-townhall-panel" className="aura-townhall-panel"><div className="townhall-head"><span>NEBULA STUDIO · SERVICES MUNICIPAUX</span><button id="aura-townhall-close" aria-label="Fermer la mairie">✕</button></div><div className="townhall-icon">🏛️</div><h2>MAIRIE D’AURA CITY</h2><p id="aura-townhall-status">Approche de l’entrée principale pour accéder aux services.</p><div className="townhall-service"><b>INFORMATIONS CITOYENNES</b><span>Accueil et renseignements sur les quartiers de la ville.</span></div><div className="townhall-service"><b>EMPLOI & VIE LOCALE</b><span>Choisis une carrière. Ton affectation est enregistrée sur ton compte.</span><p id="aura-job-status" className="job-status">Chargement de ton métier…</p><div id="aura-job-options" className="job-options"><button type="button" data-job-code="delivery">📦 Livreur</button><button type="button" data-job-code="taxi">🚕 Taxi</button><button type="button" data-job-code="mechanic">🔧 Mécanicien</button><button type="button" data-job-code="medic">🩺 Médecin</button><button type="button" data-job-code="police">🚓 Policier</button></div><div className="job-mission-box"><b>MISSIONS PROFESSIONNELLES</b><p id="aura-mission-status">Chargement des missions…</p><button id="aura-mission-start" type="button">COMMENCER UNE MISSION</button><button id="aura-mission-complete" type="button" hidden>TERMINER LA MISSION</button><small>Prototype : validation temporisée de 45 secondes. Les objectifs de déplacement seront ajoutés avec la synchronisation serveur.</small></div></div><div className="townhall-service"><b>LOGEMENT & DOCUMENTS</b><span>Les démarches persistantes seront ajoutées avec le système de profil serveur.</span></div><button id="aura-townhall-close-bottom" className="townhall-confirm" onClick={() => document.getElementById('aura-townhall-panel')?.classList.remove('is-open')}>FERMER</button></div>
     <div id="aura-garage-panel" className="aura-garage-panel">
@@ -1579,6 +1741,19 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       <div className="garage-picker"><button id="aura-garage-previous" aria-label="Véhicule précédent">‹</button><span>MODÈLE <b id="aura-garage-index">01 / 04</b></span><button id="aura-garage-next" aria-label="Véhicule suivant">›</button></div>
       <button id="aura-garage-select" className="garage-confirm">SORTIR CE VÉHICULE</button>
     </div>
+    <div id="aura-weapon-panel" className="aura-weapon-panel">
+      <div className="weapon-panel-head"><span>ARMURERIE · ÉQUIPEMENT</span><button id="aura-weapon-close" aria-label="Fermer l’armurerie">✕</button></div>
+      <p>Choisis ton arme et son chargeur.</p>
+      <div className="weapon-options">
+        <button type="button" data-weapon="pistol"><b>🔫 PISTOLET</b><small>10 balles · coup par coup</small></button>
+        <button type="button" data-weapon="ak47"><b>AK-47</b><small>30 balles · automatique</small></button>
+        <button type="button" data-weapon="smg"><b>MITRAILLETTE</b><small>40 balles · automatique</small></button>
+        <button type="button" data-weapon="rifle"><b>FUSIL</b><small>30 balles · coup par coup</small></button>
+      </div>
+      <div id="aura-weapon-status" className="weapon-status">Pistolet · chargeur 10 balles</div>
+      <button id="aura-reload" className="weapon-reload" type="button">RECHARGER · R</button>
+    </div>
+    <div id="aura-ammo-hud" className="aura-ammo-hud">PISTOLET · 10 / 50</div>
     <div id="aura-speedometer" className="aura-speedometer">À PIED</div><div id="aura-fuel-status" className="aura-fuel-status">RÉSERVOIR · 100%</div>
     <button className="aura-map-open" onClick={() => setMapOpen(true)}><span>⌖</span> CARTE</button>
     <div className="game-minimap" aria-label="Mini-carte de la ville"><span className="map-label">AURA CITY</span><i className="map-road map-road-one"/><i className="map-road map-road-two"/><i className="map-road map-road-three"/><b id="aura-map-player" /></div>
@@ -1601,7 +1776,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     <div className="aura-chat-panel"><div className="aura-chat-head"><b>CHAT · AURA CITY</b><span>PROXIMITÉ VILLE</span></div><div id="aura-chat-log" className="aura-chat-log"><div className="aura-chat-line system"><b>AURA CITY</b><span>Bienvenue dans la ville. Respecte les règles RP.</span></div></div><div className="aura-chat-compose"><input id="aura-chat-input" maxLength={180} placeholder="Écrire un message..." aria-label="Message de chat"/><button id="aura-chat-send" type="button">ENVOYER</button></div></div><div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD · MAJ courir · ESPACE sauter · E entrer/sortir · F faire le plein · G mairie · Glisse pour tourner la caméra</span><small>{username} · {networkStatus}</small></div>
     <div className="touch-pad">
       <div id="aura-joystick" className="aura-joystick" aria-label="Joystick de déplacement"><span className="joystick-cross horizontal"/><span className="joystick-cross vertical"/><b id="aura-joystick-knob"/></div>
-      <div className="touch-actions"><button id="move-sprint" aria-label="Courir">🏃</button><button id="move-jump" aria-label="Sauter">⬆</button><button id="aura-vehicle-toggle" aria-label="Entrer ou sortir du véhicule">🚗 Entrer</button><button id="aura-refuel-toggle" aria-label="Faire le plein">⛽ Essence</button><button id="aura-townhall-toggle" aria-label="Accéder à la mairie">🏛️ Mairie</button><button id="aura-tilt-toggle" aria-label="Activer le contrôle par inclinaison">📱 Incliner</button></div>
+      <div className="touch-actions"><button id="move-sprint" aria-label="Courir">🏃</button><button id="move-jump" aria-label="Sauter">⬆</button><button id="aura-fire" aria-label="Tirer">TIRER</button><button id="aura-vehicle-toggle" aria-label="Entrer ou sortir du véhicule">🚗 Entrer</button><button id="aura-refuel-toggle" aria-label="Faire le plein">⛽ Essence</button><button id="aura-townhall-toggle" aria-label="Accéder à la mairie">🏛️ Mairie</button><button id="aura-tilt-toggle" aria-label="Activer le contrôle par inclinaison">📱 Incliner</button></div>
     </div>
     <div ref={mountRef} className="three-host" />
   </div>;
