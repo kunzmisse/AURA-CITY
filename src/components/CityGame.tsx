@@ -97,14 +97,57 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     ground.receiveShadow = true;
     scene.add(ground);
 
-    const roadMat = new THREE.MeshStandardMaterial({ color: 0x111923, roughness: 0.9 });
+    // Asphalte procédural : grain fin, variations de teinte et léger relief.
+    const asphaltCanvas = document.createElement('canvas');
+    asphaltCanvas.width = 512;
+    asphaltCanvas.height = 512;
+    const asphaltContext = asphaltCanvas.getContext('2d');
+    if (asphaltContext) {
+      asphaltContext.fillStyle = '#555b60';
+      asphaltContext.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 18000; i += 1) {
+        const shade = 48 + Math.floor(Math.random() * 65);
+        const alpha = 0.12 + Math.random() * 0.2;
+        asphaltContext.fillStyle = `rgba(${shade},${shade},${shade},${alpha})`;
+        const size = 0.4 + Math.random() * 2.2;
+        asphaltContext.fillRect(Math.random() * 512, Math.random() * 512, size, size);
+      }
+      // Quelques traces d'usure très discrètes, sans motif répétitif trop visible.
+      for (let i = 0; i < 38; i += 1) {
+        asphaltContext.strokeStyle = 'rgba(25,29,32,0.12)';
+        asphaltContext.lineWidth = 1 + Math.random() * 2;
+        asphaltContext.beginPath();
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        asphaltContext.moveTo(x, y);
+        asphaltContext.lineTo(x + (Math.random() - 0.5) * 55, y + Math.random() * 28);
+        asphaltContext.stroke();
+      }
+    }
+    const asphaltTexture = new THREE.CanvasTexture(asphaltCanvas);
+    asphaltTexture.wrapS = THREE.RepeatWrapping;
+    asphaltTexture.wrapT = THREE.RepeatWrapping;
+    asphaltTexture.colorSpace = THREE.SRGBColorSpace;
+    asphaltTexture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
+    const makeRoadMaterial = (repeatX: number, repeatY: number) => {
+      const texture = asphaltTexture.clone();
+      texture.repeat.set(repeatX, repeatY);
+      texture.needsUpdate = true;
+      return new THREE.MeshStandardMaterial({
+        color: 0xffffff, map: texture, bumpMap: texture, bumpScale: 0.025,
+        roughness: 0.72, metalness: 0.12
+      });
+    };
+    const roadMat = makeRoadMaterial(1.5, 18);
     const road = new THREE.Mesh(new THREE.PlaneGeometry(18, 210), roadMat);
     road.rotation.x = -Math.PI / 2;
     road.position.y = 0.015;
+    road.receiveShadow = true;
     scene.add(road);
-    const crossRoad = new THREE.Mesh(new THREE.PlaneGeometry(210, 14), roadMat);
+    const crossRoad = new THREE.Mesh(new THREE.PlaneGeometry(210, 14), makeRoadMaterial(18, 1.5));
     crossRoad.rotation.x = -Math.PI / 2;
     crossRoad.position.y = 0.02;
+    crossRoad.receiveShadow = true;
     scene.add(crossRoad);
 
     // Trottoirs surélevés qui bordent les deux grands axes.
@@ -648,7 +691,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     );
 
     // Réseau de rues secondaires : relie les îlots d'immeubles au lieu d'un seul carrefour.
-    const neighborhoodRoadMat = new THREE.MeshStandardMaterial({ color: 0x202a34, roughness: 0.96 });
+    const neighborhoodRoadMat = makeRoadMaterial(1, 18);
+    neighborhoodRoadMat.color.set(0xd5d9dc);
     const neighborhoodSidewalkMat = new THREE.MeshStandardMaterial({ color: 0x9a9b91, roughness: 1 });
     const neighborhoodLineMat = new THREE.MeshBasicMaterial({ color: 0xd8d6c9 });
     const verticalStreetXs = [-71.5, -56.5, -41.5, -26.5, 26.5, 41.5, 56.5, 71.5];
@@ -666,8 +710,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
     });
     horizontalStreetZs.forEach(z => {
-      const street = new THREE.Mesh(new THREE.PlaneGeometry(205, 5.2), neighborhoodRoadMat);
-      street.rotation.x = -Math.PI / 2; street.position.set(0, 0.028, z); scene.add(street);
+      const street = new THREE.Mesh(new THREE.PlaneGeometry(205, 5.2), makeRoadMaterial(18, 1));
+      street.rotation.x = -Math.PI / 2; street.position.set(0, 0.028, z); street.receiveShadow = true; scene.add(street);
       for (const side of [-1, 1]) {
         const walk = new THREE.Mesh(new THREE.BoxGeometry(205, 0.12, 0.9), neighborhoodSidewalkMat);
         walk.position.set(0, 0.07, z + side * 3.05); scene.add(walk);
@@ -839,15 +883,17 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     // Le modèle reste procédural afin de ne pas dépendre d'un fichier 3D tiers non vérifié.
     const vehicle = new THREE.Group();
     const carPaint = new THREE.MeshPhysicalMaterial({
-      color: 0x087bff, metalness: 0.72, roughness: 0.23,
-      clearcoat: 1, clearcoatRoughness: 0.12
+      color: 0x087bff, metalness: 0.82, roughness: 0.19,
+      clearcoat: 1, clearcoatRoughness: 0.075,
+      reflectivity: 0.9, envMapIntensity: 1.35
     });
     const glass = new THREE.MeshPhysicalMaterial({
-      color: 0x101c2a, metalness: 0.38, roughness: 0.12,
-      clearcoat: 0.9, transparent: true, opacity: 0.94
+      color: 0x172b3b, metalness: 0.32, roughness: 0.075,
+      clearcoat: 1, clearcoatRoughness: 0.035,
+      transparent: true, opacity: 0.88, reflectivity: 1
     });
-    const rubber = new THREE.MeshStandardMaterial({ color: 0x080b10, roughness: 0.96 });
-    const alloy = new THREE.MeshStandardMaterial({ color: 0x9ca9b5, metalness: 0.92, roughness: 0.24 });
+    const rubber = new THREE.MeshStandardMaterial({ color: 0x090c10, roughness: 0.92, metalness: 0.02 });
+    const alloy = new THREE.MeshStandardMaterial({ color: 0xb9c4ce, metalness: 0.96, roughness: 0.2 });
     const darkMetal = new THREE.MeshStandardMaterial({ color: 0x18212a, metalness: 0.72, roughness: 0.34 });
     const carbon = new THREE.MeshStandardMaterial({ color: 0x10151c, metalness: 0.48, roughness: 0.4 });
     const headLampMat = new THREE.MeshPhysicalMaterial({ color: 0xd9f4ff, emissive: 0x8bdcff, emissiveIntensity: 1.35, roughness: 0.18 });
@@ -939,14 +985,25 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         const wheelGroup = new THREE.Group();
         wheelGroup.position.set(side * 0.94, 0.43, z);
         vehicle.add(wheelGroup);
-        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.23, 28, 1), rubber);
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.27, 40, 1), rubber);
         tire.rotation.z = Math.PI / 2;
         tire.castShadow = true;
+        tire.receiveShadow = true;
         wheelGroup.add(tire);
+        // Flancs et fines rainures de sculpture visibles sur les pneus.
+        for (const offset of [-0.139, 0.139]) {
+          const sidewall = new THREE.Mesh(
+            new THREE.TorusGeometry(0.315, 0.018, 6, 40),
+            darkMetal
+          );
+          sidewall.rotation.y = Math.PI / 2;
+          sidewall.position.x = offset;
+          wheelGroup.add(sidewall);
+        }
         const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.255, 0.255, 0.245, 24, 1), alloy);
         rim.rotation.z = Math.PI / 2;
         wheelGroup.add(rim);
-        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.255, 16), darkMetal);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.29, 20), darkMetal);
         hub.rotation.z = Math.PI / 2;
         wheelGroup.add(hub);
         const outerRing = new THREE.Mesh(new THREE.TorusGeometry(0.245, 0.025, 8, 24), darkMetal);
