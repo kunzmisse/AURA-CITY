@@ -543,6 +543,65 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       metalness: 0.06, roughness: 0.38, transparent: true, opacity: 0.82
     });
     const shopDoorMat = new THREE.MeshStandardMaterial({ color: 0x172b3d, metalness: 0.5, roughness: 0.35 });
+    // Bibliothèque de bâtiments GLB réutilisés pour habiller les îlots de la ville.
+    const cityArchitectureLoader = new GLTFLoader();
+    const architectureUrls = [
+      'https://cdn.mint.gg/owned-artifacts/7fb990653cda8d88b941cb30e03141b28e8fd1c90cceb10ab01399bfac90972a',
+      'https://cdn.mint.gg/owned-artifacts/b9e2049efd24e067cfa7aaedee54a0114889d118a834a927ffc0eca300619b9b',
+      'https://cdn.mint.gg/owned-artifacts/dfd0c5d6dc684b42bf181111962e4f791d7caebd12ac6ec6843167a7b465c888',
+      'https://cdn.mint.gg/owned-artifacts/7145cfefcea5448e0b982084d66776ac8f4704b14d091b013fff5e789a679ba0',
+      'https://cdn.mint.gg/owned-artifacts/006010616a753da774713f7eb674444193e9a8c7caa1f1e561b938ae40f63917'
+    ];
+    const architectureCache = new Map<string, Promise<THREE.Group>>();
+    const getArchitecture = (url: string) => {
+      let pending = architectureCache.get(url);
+      if (!pending) {
+        pending = new Promise<THREE.Group>((resolve, reject) => {
+          cityArchitectureLoader.load(url, gltf => resolve(gltf.scene), undefined, reject);
+        });
+        architectureCache.set(url, pending);
+      }
+      return pending;
+    };
+    const loadCityBuilding = (url: string, x: number, z: number, width: number, height: number, depth: number, rotationY = 0) => {
+      getArchitecture(url).then(source => {
+        const model = source.clone(true);
+        model.rotation.y = rotationY;
+        model.updateMatrixWorld(true);
+        const sourceBounds = new THREE.Box3().setFromObject(model);
+        const sourceSize = new THREE.Vector3();
+        sourceBounds.getSize(sourceSize);
+        if (sourceSize.x <= 0 || sourceSize.y <= 0 || sourceSize.z <= 0) return;
+        const uniformScale = Math.max(5, Math.min(height, 27)) / sourceSize.y;
+        model.scale.setScalar(uniformScale);
+        model.updateMatrixWorld(true);
+        const scaledBounds = new THREE.Box3().setFromObject(model);
+        const scaledSize = new THREE.Vector3();
+        scaledBounds.getSize(scaledSize);
+        const footprintScale = Math.min(width / Math.max(scaledSize.x, 0.01), depth / Math.max(scaledSize.z, 0.01), 1.35);
+        model.scale.multiplyScalar(footprintScale);
+        model.updateMatrixWorld(true);
+        const boundsBeforePosition = new THREE.Box3().setFromObject(model);
+        model.position.set(
+          x - (boundsBeforePosition.min.x + boundsBeforePosition.max.x) / 2,
+          -boundsBeforePosition.min.y,
+          z - (boundsBeforePosition.min.z + boundsBeforePosition.max.z) / 2
+        );
+        model.traverse(object => {
+          if (object instanceof THREE.Mesh) {
+            object.castShadow = true;
+            object.receiveShadow = true;
+          }
+        });
+        const bounds = new THREE.Box3().setFromObject(model);
+        buildingColliders.push({
+          minX: bounds.min.x - 0.65, maxX: bounds.max.x + 0.65,
+          minZ: bounds.min.z - 0.65, maxZ: bounds.max.z + 0.65
+        });
+        scene.add(model);
+      }).catch(error => console.warn('AURA CITY : modèle architectural indisponible', url, error));
+    };
+
     for (let x = -5; x <= 5; x++) {
       for (let z = -5; z <= 5; z++) {
         if (Math.abs(x) < 2 && Math.abs(z) < 2) continue;
@@ -557,18 +616,13 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         const bz = z * 15;
         const styleSeed = Math.abs(x * 13 + z * 7);
         const buildingStyle = styleSeed % 4;
-        const buildingGeometry = new THREE.BoxGeometry(width, height, depth, 1, 1, 1);
-        const building = new THREE.Mesh(
-          buildingGeometry,
-          buildingMats[styleSeed % buildingMats.length]
+        loadCityBuilding(
+          architectureUrls[styleSeed % architectureUrls.length],
+          bx, bz, width, height, depth, (styleSeed % 4) * Math.PI / 2
         );
-        building.position.set(bx, height / 2, bz);
-        buildingColliders.push({ minX: bx - width / 2 - 0.55, maxX: bx + width / 2 + 0.55, minZ: bz - depth / 2 - 0.55, maxZ: bz + depth / 2 + 0.55 });
-        building.castShadow = true;
-        building.receiveShadow = true;
-        scene.add(building);
+        continue;
 
-        // Façades détaillées : fenêtres en grille, encadrements, corniche et enseigne lumineuse.
+        // Ancienne façade procédurale conservée en dessous comme référence.
         const columns = Math.max(2, Math.floor(width / 1.35));
         const rows = Math.max(2, Math.floor((height - 2) / 2.15));
         const windowWidth = Math.min(0.78, (width - 1) / columns * 0.62);
@@ -725,10 +779,9 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     // Bâtiments urbains réalistes : GLB PBR texturés, licence CC0.
     // Les dimensions sont recalculées depuis chaque modèle pour le poser au sol
     // et créer une collision adaptée, au lieu de cubes de remplacement.
-    const cityArchitectureLoader = new GLTFLoader();
     const loadCityLandmark = (url: string, x: number, z: number, scale: number, rotationY = 0) => {
-      cityArchitectureLoader.load(url, (gltf) => {
-        const landmark = gltf.scene;
+      getArchitecture(url).then(source => {
+        const landmark = source.clone(true);
         landmark.scale.setScalar(scale);
         landmark.rotation.y = rotationY;
         landmark.updateMatrixWorld(true);
@@ -736,7 +789,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         landmark.position.set(x, -initialBounds.min.y, z);
         landmark.updateMatrixWorld(true);
         const bounds = new THREE.Box3().setFromObject(landmark);
-        landmark.traverse((object) => {
+        landmark.traverse(object => {
           if (object instanceof THREE.Mesh) {
             object.castShadow = true;
             object.receiveShadow = true;
@@ -748,9 +801,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           minZ: bounds.min.z - 0.8, maxZ: bounds.max.z + 0.8
         });
         scene.add(landmark);
-      }, undefined, (error) => {
-        console.warn('AURA CITY : modèle architectural indisponible', url, error);
-      });
+      }).catch(error => console.warn('AURA CITY : modèle architectural indisponible', url, error));
     };
     // Quartier résidentiel : tour d'appartements et maison déjà intégrée.
     loadCityLandmark(
