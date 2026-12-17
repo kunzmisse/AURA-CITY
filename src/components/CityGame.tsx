@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Client } from 'colyseus.js';
 import { supabase } from '../lib/supabase';
 
@@ -603,51 +604,81 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     player.position.set(0, 0, 0);
     scene.add(player);
 
-    // Modèle humain réaliste CC0 (GLB texturé). Le groupe joueur reste la racine
-    // afin de conserver les déplacements, la caméra et la synchronisation réseau.
+    // Personnages humains riggés homme/femme avec animations Idle, Walk et Run.
+    // Assets CC BY 4.0 : vinish.dev, crédit ajouté dans les crédits du jeu.
     const humanModelLoader = new GLTFLoader();
-    humanModelLoader.load(
-      'https://cdn.mint.gg/owned-artifacts/66a66d41a30b6a5bd779dc4ee29fdd227531e837ae01ad8a8e3ba9b9f8fb3c6b',
-      (gltf) => {
-        const humanModel = gltf.scene;
-        const bounds = new THREE.Box3().setFromObject(humanModel);
-        const height = Math.max(0.01, bounds.max.y - bounds.min.y);
-        humanModel.scale.setScalar(1.82 / height);
-        const scaledBounds = new THREE.Box3().setFromObject(humanModel);
-        humanModel.position.y -= scaledBounds.min.y;
-        humanModel.traverse((object) => {
-          if (object instanceof THREE.Mesh) {
-            object.castShadow = true;
-            object.receiveShadow = true;
-          }
-        });
+    const humanModelUrls: Record<string, string> = {
+      male: 'https://models.vinish.dev/animations/mannequin-man.glb',
+      female: 'https://models.vinish.dev/animations/mannequin-woman.glb'
+    };
+    const humanModels: Record<string, any> = {};
+    let playerMixer: THREE.AnimationMixer | null = null;
+    let playerActions: Record<string, THREE.AnimationAction> = {};
+    let currentPlayerAction = '';
+    const remoteAnimators = new Map<string, { mixer: THREE.AnimationMixer; actions: Record<string, THREE.AnimationAction>; current: string }>();
 
-        // On garde les anciens éléments comme solution de secours, mais on les masque
-        // lorsque le modèle détaillé est chargé.
-        player.children.forEach((child) => { child.visible = false; });
-        const localHuman = humanModel.clone(true);
-        localHuman.name = 'aura-realistic-human';
-        player.add(localHuman);
-
-        // Les joueurs déjà connectés reçoivent aussi le vrai modèle.
-        remotePlayers.forEach((remoteAvatar) => {
-          const nameTags = remoteAvatar.children.filter((child) => child instanceof THREE.Sprite);
-          remoteAvatar.children.slice().forEach((child) => {
-            if (!(child instanceof THREE.Sprite)) {
-              remoteAvatar.remove(child);
-            }
-          });
-          const remoteHuman = humanModel.clone(true);
-          remoteHuman.name = 'aura-realistic-human';
-          remoteAvatar.add(remoteHuman);
-          nameTags.forEach((tag) => { tag.position.y = 2.65; });
-        });
-      },
-      undefined,
-      (error) => {
-        console.warn('Modèle humain réaliste indisponible, avatar de secours conservé.', error);
+    const createAnimator = (root: THREE.Object3D, gltf: any) => {
+      const mixer = new THREE.AnimationMixer(root);
+      const actions: Record<string, THREE.AnimationAction> = {};
+      for (const clip of gltf.animations || []) {
+        const name = clip.name.toLowerCase();
+        if (name.includes('idle')) actions.idle = mixer.clipAction(clip);
+        else if (name === 'walk' || name.includes('walk')) actions.walk = mixer.clipAction(clip);
+        else if (name === 'run' || name.includes('run')) actions.run = mixer.clipAction(clip);
       }
-    );
+      const initial = actions.idle || actions.walk || actions.run;
+      if (initial) initial.reset().play();
+      return { mixer, actions, current: initial === actions.idle ? 'idle' : initial === actions.walk ? 'walk' : 'run' };
+    };
+    const switchAnimation = (animator: { mixer: THREE.AnimationMixer; actions: Record<string, THREE.AnimationAction>; current: string }, next: string) => {
+      const action = animator.actions[next] || animator.actions.idle || animator.actions.walk || animator.actions.run;
+      if (!action || animator.current === next) return;
+      const previous = animator.actions[animator.current];
+      action.reset().fadeIn(0.18).play();
+      if (previous && previous !== action) previous.fadeOut(0.18);
+      animator.current = next;
+    };
+    const installHumanModel = (root: THREE.Group, gender: string, remoteId?: string) => {
+      const gltf = humanModels[gender] || humanModels.male;
+      if (!gltf) return;
+      const model = cloneSkeleton(gltf.scene);
+      model.scale.setScalar(1.08);
+      model.position.set(0, 0, 0);
+      model.traverse((object: THREE.Object3D) => {
+        if (object instanceof THREE.Mesh) {
+          object.castShadow = true;
+          object.receiveShadow = true;
+        }
+      });
+      if (remoteId) {
+        root.children.slice().forEach(child => {
+          if (!(child instanceof THREE.Sprite)) root.remove(child);
+        });
+      } else {
+        root.children.forEach(child => { child.visible = false; });
+      }
+      model.name = 'aura-rigged-human';
+      root.add(model);
+      const animator = createAnimator(model, gltf);
+      if (remoteId) remoteAnimators.set(remoteId, animator);
+      else {
+        playerMixer = animator.mixer;
+        playerActions = animator.actions;
+        currentPlayerAction = animator.current;
+      }
+    };
+    for (const gender of ['male', 'female']) {
+      humanModelLoader.load(humanModelUrls[gender], (gltf) => {
+        humanModels[gender] = gltf;
+        if (gender === (appearance?.gender === 'female' ? 'female' : 'male')) installHumanModel(player, gender);
+        remotePlayers.forEach((remoteAvatar, sessionId) => {
+          const remote = room?.state?.players?.get(sessionId);
+          if ((remote?.gender || 'male') === gender) installHumanModel(remoteAvatar, gender, sessionId);
+        });
+      }, undefined, (error) => {
+        console.warn('Modèle humain '+gender+' indisponible :', error);
+      });
+    }
 
     // Premier véhicule conduisible : modèle procédural léger, sans asset externe.
     const vehicle = new THREE.Group();
@@ -847,8 +878,16 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         scene.add(avatar);
         remotePlayers.set(sessionId, avatar);
         const applyRemoteState = () => {
+          const remoteGender = remote.gender === 'female' ? 'female' : 'male';
+          if (humanModels[remoteGender] && !avatar.getObjectByName('aura-rigged-human')) {
+            installHumanModel(avatar, remoteGender, sessionId);
+            const model = avatar.children.find(child => child.name === 'aura-rigged-human');
+            if (model) model.name = 'aura-rigged-human';
+          }
           avatar.position.set(remote.x, remote.y || 0, remote.z);
           avatar.rotation.y = remote.rotation;
+          const remoteAnimator = remoteAnimators.get(sessionId);
+          if (remoteAnimator) switchAnimation(remoteAnimator, remote.running ? 'run' : remote.moving ? 'walk' : 'idle');
           avatar.traverse((object) => {
             if (!(object instanceof THREE.Mesh)) return;
             const materials = Array.isArray(object.material) ? object.material : [object.material];
@@ -880,6 +919,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
               object.material.dispose();
             }
           });
+          remoteAnimators.get(sessionId)?.mixer.stopAllAction();
+          remoteAnimators.delete(sessionId);
           remotePlayers.delete(sessionId);
         }
         setNetworkStatus(`Connecté · ${joined.state.players.size} joueur(s)`);
@@ -1117,7 +1158,15 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
       if (townHallStatus && !townHallPanel?.classList.contains('is-open')) townHallStatus.textContent = nearTownHall ? 'Tu es devant l’entrée. Appuie sur G ou le bouton Mairie.' : 'Approche de l’entrée principale pour accéder aux services.';
       const movingOnFoot = !driving && direction.lengthSq() > 0.001;
+      const desiredPlayerAction = sprinting ? 'run' : movingOnFoot ? 'walk' : 'idle';
+      if (playerMixer) {
+        const animator = { mixer: playerMixer, actions: playerActions, current: currentPlayerAction };
+        switchAnimation(animator, desiredPlayerAction);
+        currentPlayerAction = animator.current;
+      }
       const gaitSpeed = sprinting ? 13 : 9;
+      playerMixer?.update(delta);
+      remoteAnimators.forEach(animator => animator.mixer.update(delta));
       const gait = clock.elapsedTime * gaitSpeed;
       const gaitAmount = movingOnFoot ? (sprinting ? 0.72 : 0.48) : 0;
       animatedLegs.forEach((leg, index) => {
@@ -1154,7 +1203,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         player.rotation.y = vehicle.rotation.y;
       } else if (direction.lengthSq() > 0) {
         direction.normalize();
-        const distance = delta * (sprinting ? 12 : 7);
+        const distance = delta * (sprinting ? 3.5 : 1.3);
         const nextX = player.position.x + direction.x * distance;
         const nextZ = player.position.z + direction.z * distance;
         const blockedX = buildingColliders.some(box => nextX > box.minX && nextX < box.maxX && player.position.z > box.minZ && player.position.z < box.maxZ);
@@ -1181,7 +1230,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         lastNetworkUpdate = performance.now();
         room.send('move', {
           x: player.position.x, z: player.position.z,
-          rotation: player.rotation.y, moving: direction.lengthSq() > 0
+          rotation: player.rotation.y, moving: direction.lengthSq() > 0, running: sprinting
         });
       }
       const cameraSettings = cameraModes[cameraMode];
