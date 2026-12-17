@@ -556,11 +556,11 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
     }
     // Traversées piétonnes peintes aux intersections principales.
-    const crossingMat = new THREE.MeshBasicMaterial({ color: 0xe7e5d9 });
+    const avenueCrossingMat = new THREE.MeshBasicMaterial({ color: 0xe7e5d9 });
     for (const roadX of [-71.5, -41.5, 41.5, 71.5]) {
       for (const roadZ of [-52.5, -7.5, 37.5]) {
         for (let stripe = 0; stripe < 7; stripe++) {
-          const mark = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.035, 3.6), crossingMat);
+          const mark = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.035, 3.6), avenueCrossingMat);
           mark.position.set(roadX - 2.2 + stripe * 0.72, 0.065, roadZ - 4.2);
           scene.add(mark);
         }
