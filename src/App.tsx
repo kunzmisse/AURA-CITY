@@ -28,6 +28,8 @@ export default function App() {
   const [moderationAction, setModerationAction] = useState('warn');
   const [moderationReason, setModerationReason] = useState('');
   const [adminNotice, setAdminNotice] = useState('');
+  const isAdmin = profile?.role === 'admin';
+  const displayName = profile?.username || session?.user?.email?.split('@')[0] || 'Visiteur';
 
   useEffect(() => {
     if (!supabase) return;
@@ -137,9 +139,6 @@ export default function App() {
   };
 
   const signOut = async () => { await supabase?.auth.signOut(); setPlaying(false); setProfile(null); };
-
-  const isAdmin = profile?.role === 'admin';
-  const displayName = profile?.username || session?.user?.email?.split('@')[0] || 'Visiteur';
 
   if (playing) return <CityGame onExit={() => setPlaying(false)} accessToken={session?.access_token ?? ''} username={displayName} />;
 
