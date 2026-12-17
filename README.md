@@ -57,3 +57,62 @@ La ville actuelle est une scène 3D locale de démonstration. Les joueurs ne par
 ## Signature
 
 **AURA RP — by Nebula Studio**
+
+
+## Mise en service — ordre exact
+
+### 1. Supabase SQL
+
+Dans le tableau de bord Supabase, ouvre **SQL Editor > New query**.
+
+1. Copie-colle tout le fichier `supabase/schema.sql` du dépôt et clique **Run**.
+2. Crée une deuxième requête SQL.
+3. Copie-colle tout le fichier `supabase/migrations/202612170001_aura_rp_core.sql` et clique **Run**.
+
+Ces scripts créent les profils, les personnages et les signalements. Les rôles, l'argent et les données sensibles sont protégés contre les modifications directes par un joueur connecté.
+
+Après avoir créé ton compte fondateur et confirmé l'adresse e-mail, ouvre SQL Editor et exécute cette requête en remplaçant l'adresse par celle du compte que tu viens réellement de vérifier :
+
+```sql
+update public.profiles
+set role = 'admin'
+where lower(email) = lower('TON_EMAIL_FONDATEUR');
+```
+
+Vérifie le résultat :
+
+```sql
+select id, email, username, role
+from public.profiles
+where lower(email) = lower('TON_EMAIL_FONDATEUR');
+```
+
+Ne donne jamais le rôle admin à une adresse non vérifiée. Ne partage jamais la clé `service_role`.
+
+### 2. Déploiement Render — quand le dépôt est prêt
+
+Le fichier `render.yaml` définit deux services dans le même dépôt :
+
+- `aura-rp` : site web statique (racine du dépôt, build `npm install && npm run build`, publication `dist`).
+- `aura-rp-realtime` : serveur Node/Colyseus (dossier racine `server`, build `npm install && npm run build`, démarrage `npm start`, health check `/health`).
+
+Dans Render, utilise **New > Blueprint**, connecte le dépôt GitHub `kunzmisse/AURA-CITY`, puis laisse Render lire `render.yaml`. Vérifie les deux services proposés avant de confirmer.
+
+Variables à renseigner :
+- Service web `aura-rp` :
+  - `VITE_SUPABASE_URL` = URL du projet Supabase.
+  - `VITE_SUPABASE_ANON_KEY` = clé publishable Supabase.
+  - `VITE_GAME_SERVER_URL` = URL WebSocket publique du service temps réel, par exemple `wss://aura-rp-realtime.onrender.com` si Render attribue bien ce nom.
+- Service `aura-rp-realtime` :
+  - `SUPABASE_URL` = même URL Supabase.
+  - `SUPABASE_ANON_KEY` = même clé publishable.
+
+Ne mets pas de préfixe `VITE_` sur les secrets du serveur. N'ajoute jamais de clé `service_role` au site web.
+
+Une fois les services créés, attends que les deux déploiements soient terminés. Vérifie `https://aura-rp-realtime.onrender.com/health` (adapte au domaine réel) : le résultat doit être un JSON avec `ok: true`. Si le domaine généré diffère, reporte l'URL WebSocket exacte dans `VITE_GAME_SERVER_URL`, puis redéploie le site web.
+
+### 3. État fonctionnel et prochaines briques
+
+Le serveur Colyseus authentifie les connexions avec le jeton Supabase et partage la présence ainsi que les positions des joueurs dans une salle AURA City. Le site dispose du prototype 3D et envoie les déplacements au serveur.
+
+Ce n'est pas encore un jeu RP complet prêt à accueillir publiquement des joueurs : il reste à construire et tester les collisions et la physique côté serveur, les véhicules conduisibles, les métiers, l'économie transactionnelle, l'inventaire sécurisé, les animations, la création de personnage complète, les outils de modération opérationnels, les protections anti-triche et la montée en charge. La console d'administration actuelle est une première interface, pas encore une suite de modération complète. Ne lance pas de serveur public avant ces étapes et des tests de charge/sécurité.
