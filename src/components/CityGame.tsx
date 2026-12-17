@@ -464,6 +464,40 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       if (error) { if (jobStatus) jobStatus.textContent = 'Base métiers non installée : exécute la migration Supabase 0003.'; return; }
       if (jobStatus) jobStatus.textContent = data ? `Métier actuel : ${data.job_title}` : 'Aucun métier attribué pour le moment.';
     };
+    const missionStatus = document.getElementById('aura-mission-status');
+    const missionStart = document.getElementById('aura-mission-start');
+    const missionComplete = document.getElementById('aura-mission-complete');
+    const refreshMissionState = async () => {
+      if (!supabase || !missionStatus) return;
+      const [{ data: mission }, { data: wallet }] = await Promise.all([
+        supabase.from('job_missions').select('mission_title,reward').eq('status','active').maybeSingle(),
+        supabase.from('player_wallets').select('balance').maybeSingle()
+      ]);
+      missionStatus.textContent = mission
+        ? `Mission en cours : ${mission.mission_title} · récompense ${mission.reward} AURA · portefeuille ${wallet?.balance ?? 0} AURA`
+        : `Aucune mission en cours · portefeuille ${wallet?.balance ?? 0} AURA`;
+      if (missionStart) missionStart.hidden = Boolean(mission);
+      if (missionComplete) missionComplete.hidden = !mission;
+    };
+    const startMission = async () => {
+      if (!supabase || !missionStatus) return;
+      missionStatus.textContent = 'Préparation de ta mission…';
+      const { error } = await supabase.rpc('aura_start_job_mission');
+      if (error) { missionStatus.textContent = error.message; return; }
+      await refreshMissionState();
+    };
+    const completeMission = async () => {
+      if (!supabase || !missionStatus) return;
+      missionStatus.textContent = 'Validation de la mission…';
+      const { data, error } = await supabase.rpc('aura_complete_job_mission');
+      if (error) { missionStatus.textContent = error.message; return; }
+      const result = Array.isArray(data) ? data[0] : data;
+      missionStatus.textContent = `Mission terminée ! +${result?.earned ?? 0} AURA · Solde : ${result?.wallet_balance ?? 0} AURA`;
+      await refreshMissionState();
+    };
+    missionStart?.addEventListener('click', startMission);
+    missionComplete?.addEventListener('click', completeMission);
+    void refreshMissionState();
     const applyJob = async (jobCode: string) => {
       if (!supabase || !jobStatus) return;
       jobStatus.textContent = 'Enregistrement de ton affectation…';
@@ -880,6 +914,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       jumpButton?.removeEventListener('pointerdown', jumpTouch);
       vehicleButton?.removeEventListener('click', toggleVehicle);
       townHallButton?.removeEventListener('click', toggleTownHall);
+      missionStart?.removeEventListener('click', startMission);
+      missionComplete?.removeEventListener('click', completeMission);
       jobPanel?.removeEventListener('click', onJobPanelClick);
       refuelButton?.removeEventListener('click', refuelVehicle);
       cameraToggle?.removeEventListener('click', toggleCameraPanel);
@@ -909,7 +945,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       <div><strong>AURA <span>RP</span></strong><small>VILLE LIBRE · PROTOTYPE</small></div>
       <div className="game-top-actions"><button id="aura-camera-toggle" className="hud-garage">CAMÉRA</button><button id="aura-garage-toggle" className="hud-garage">GARAGE</button><button className="hud-exit" onClick={onExit}>QUITTER</button></div>
     </div>
-    <div id="aura-camera-panel" className="aura-camera-panel"><div className="camera-panel-head"><span>RÉGLAGES · CAMÉRA</span><button id="aura-camera-close" aria-label="Fermer les réglages caméra">✕</button></div><p>Choisis la distance de vue qui te convient.</p><div className="camera-mode-options"><button type="button" data-camera-mode="close" aria-pressed="false"><b>PROCHE</b><small>Personnage plus grand</small></button><button type="button" data-camera-mode="standard" aria-pressed="true"><b>STANDARD</b><small>Vue équilibrée</small></button><button type="button" data-camera-mode="far" aria-pressed="false"><b>ÉLOIGNÉE</b><small>Plus de visibilité</small></button></div></div>\n    <div id="aura-townhall-panel" className="aura-townhall-panel"><div className="townhall-head"><span>NEBULA STUDIO · SERVICES MUNICIPAUX</span><button id="aura-townhall-close" aria-label="Fermer la mairie">✕</button></div><div className="townhall-icon">🏛️</div><h2>MAIRIE D’AURA CITY</h2><p id="aura-townhall-status">Approche de l’entrée principale pour accéder aux services.</p><div className="townhall-service"><b>INFORMATIONS CITOYENNES</b><span>Accueil et renseignements sur les quartiers de la ville.</span></div><div className="townhall-service"><b>EMPLOI & VIE LOCALE</b><span>Choisis une carrière. Ton affectation est enregistrée sur ton compte.</span><p id="aura-job-status" className="job-status">Chargement de ton métier…</p><div id="aura-job-options" className="job-options"><button type="button" data-job-code="delivery">📦 Livreur</button><button type="button" data-job-code="taxi">🚕 Taxi</button><button type="button" data-job-code="mechanic">🔧 Mécanicien</button><button type="button" data-job-code="medic">🩺 Médecin</button><button type="button" data-job-code="police">🚓 Policier</button></div></div><div className="townhall-service"><b>LOGEMENT & DOCUMENTS</b><span>Les démarches persistantes seront ajoutées avec le système de profil serveur.</span></div><button id="aura-townhall-close-bottom" className="townhall-confirm" onClick={() => document.getElementById('aura-townhall-panel')?.classList.remove('is-open')}>FERMER</button></div>
+    <div id="aura-camera-panel" className="aura-camera-panel"><div className="camera-panel-head"><span>RÉGLAGES · CAMÉRA</span><button id="aura-camera-close" aria-label="Fermer les réglages caméra">✕</button></div><p>Choisis la distance de vue qui te convient.</p><div className="camera-mode-options"><button type="button" data-camera-mode="close" aria-pressed="false"><b>PROCHE</b><small>Personnage plus grand</small></button><button type="button" data-camera-mode="standard" aria-pressed="true"><b>STANDARD</b><small>Vue équilibrée</small></button><button type="button" data-camera-mode="far" aria-pressed="false"><b>ÉLOIGNÉE</b><small>Plus de visibilité</small></button></div></div>\n    <div id="aura-townhall-panel" className="aura-townhall-panel"><div className="townhall-head"><span>NEBULA STUDIO · SERVICES MUNICIPAUX</span><button id="aura-townhall-close" aria-label="Fermer la mairie">✕</button></div><div className="townhall-icon">🏛️</div><h2>MAIRIE D’AURA CITY</h2><p id="aura-townhall-status">Approche de l’entrée principale pour accéder aux services.</p><div className="townhall-service"><b>INFORMATIONS CITOYENNES</b><span>Accueil et renseignements sur les quartiers de la ville.</span></div><div className="townhall-service"><b>EMPLOI & VIE LOCALE</b><span>Choisis une carrière. Ton affectation est enregistrée sur ton compte.</span><p id="aura-job-status" className="job-status">Chargement de ton métier…</p><div id="aura-job-options" className="job-options"><button type="button" data-job-code="delivery">📦 Livreur</button><button type="button" data-job-code="taxi">🚕 Taxi</button><button type="button" data-job-code="mechanic">🔧 Mécanicien</button><button type="button" data-job-code="medic">🩺 Médecin</button><button type="button" data-job-code="police">🚓 Policier</button></div><div className="job-mission-box"><b>MISSIONS PROFESSIONNELLES</b><p id="aura-mission-status">Chargement des missions…</p><button id="aura-mission-start" type="button">COMMENCER UNE MISSION</button><button id="aura-mission-complete" type="button" hidden>TERMINER LA MISSION</button><small>Prototype : validation temporisée de 45 secondes. Les objectifs de déplacement seront ajoutés avec la synchronisation serveur.</small></div></div><div className="townhall-service"><b>LOGEMENT & DOCUMENTS</b><span>Les démarches persistantes seront ajoutées avec le système de profil serveur.</span></div><button id="aura-townhall-close-bottom" className="townhall-confirm" onClick={() => document.getElementById('aura-townhall-panel')?.classList.remove('is-open')}>FERMER</button></div>
     <div id="aura-garage-panel" className="aura-garage-panel">
       <div className="garage-panel-head"><span>NEBULA STUDIO · VÉHICULES</span><button id="aura-garage-close" aria-label="Fermer le garage">✕</button></div>
       <div className="garage-preview-icon">🚘</div>
