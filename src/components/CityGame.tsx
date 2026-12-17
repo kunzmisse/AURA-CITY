@@ -171,7 +171,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       tower.position.set(x, height / 2, z);
       tower.castShadow = true;
       scene.add(tower);
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(width * 0.62, 1.1, depth * 0.62), frameMat);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(width * 0.62, 1.1, depth * 0.62), skylineMats[i % skylineMats.length]);
       roof.position.set(x, height + 0.55, z);
       scene.add(roof);
     }
