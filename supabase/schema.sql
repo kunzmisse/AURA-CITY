@@ -62,7 +62,7 @@ begin
     new.id,
     new.email,
     clean_username,
-    case when lower(new.email) = 'kunz_misse@yahoo.com' then 'admin' else 'player' end
+    'player'
   )
   on conflict (id) do nothing;
   return new;
