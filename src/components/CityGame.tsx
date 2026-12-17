@@ -1127,6 +1127,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         const peer = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
         voicePeers.set(remoteId, peer);
         if (localVoiceStream) localVoiceStream.getAudioTracks().forEach(track => peer.addTrack(track, localVoiceStream!));
+        peer.onnegotiationneeded = async () => { try { if (peer.signalingState !== 'stable') return; const offer = await peer.createOffer(); await peer.setLocalDescription(offer); sendSignal(remoteId, { description: peer.localDescription }); } catch (error) { console.warn('AURA voice negotiation failed', error); } };
         peer.onicecandidate = event => { if (event.candidate) sendSignal(remoteId, { candidate: event.candidate }); };
         peer.ontrack = event => {
           let audio = voiceAudio.get(remoteId);
@@ -1135,12 +1136,6 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         };
         peer.onconnectionstatechange = () => { if (peer.connectionState === 'failed' || peer.connectionState === 'closed') closeVoicePeer(remoteId); };
         return peer;
-      };
-      const offerPeer = async (remoteId: string) => {
-        const peer = createPeer(remoteId);
-        if (peer.signalingState !== 'stable') return;
-        const offer = await peer.createOffer(); await peer.setLocalDescription(offer);
-        sendSignal(remoteId, { description: peer.localDescription });
       };
       const onVoiceSignal = async (message: any) => {
         const remoteId = typeof message?.from === 'string' ? message.from : ''; const signal = message?.signal;
@@ -1161,7 +1156,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           if (sessionId === joined.sessionId) return;
           const dx = Number(remote.x) - player.position.x; const dz = Number(remote.z) - player.position.z;
           if (dx * dx + dz * dz > 100) { if (voicePeers.has(sessionId)) closeVoicePeer(sessionId, true); return; }
-          if (joined.sessionId.localeCompare(sessionId) < 0 && !voicePeers.has(sessionId)) void offerPeer(sessionId).catch(error => console.warn('AURA voice offer failed', error));
+          if (joined.sessionId.localeCompare(sessionId) < 0 && !voicePeers.has(sessionId)) createPeer(sessionId);
         });
       };
       const startTalking = async (event: Event) => {
@@ -1897,7 +1892,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     </div>
     <div id="aura-ammo-hud" className="aura-ammo-hud">PISTOLET · 10 / 50</div>
     <div id="aura-speedometer" className="aura-speedometer">À PIED</div><div id="aura-fuel-status" className="aura-fuel-status">RÉSERVOIR · 100%</div>
-    <button id="aura-voice-button" className="aura-voice-button" type="button" aria-label="Maintenir pour parler">🎙 MAINTENIR POUR PARLER</button>
+    <button id="aura-voice-button" className="aura-voice-button" type="button" aria-label="Maintenir pour parler" style={{position:"absolute",zIndex:12,left:"50%",bottom:24,transform:"translateX(-50%)",padding:"13px 20px",borderRadius:999,border:"1px solid #6ecbff",background:"#10263b",color:"#fff",fontWeight:800,letterSpacing:".04em",boxShadow:"0 8px 28px #0008",touchAction:"none",userSelect:"none",whiteSpace:"nowrap"}}>🎙 MAINTENIR POUR PARLER</button>
     <button className="aura-map-open" onClick={() => setMapOpen(true)}><span>⌖</span> CARTE</button>
     <div className="game-minimap" aria-label="Mini-carte de la ville"><span className="map-label">AURA CITY</span><i className="map-road map-road-one"/><i className="map-road map-road-two"/><i className="map-road map-road-three"/><b id="aura-map-player" /></div>
     {mapOpen && <div className="aura-map-overlay">
