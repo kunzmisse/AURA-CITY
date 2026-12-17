@@ -68,10 +68,11 @@ Dans le tableau de bord Supabase, ouvre **SQL Editor > New query**.
 1. Copie-colle tout le fichier `supabase/schema.sql` du dépôt et clique **Run**.
 2. Crée une deuxième requête SQL.
 3. Copie-colle tout le fichier `supabase/migrations/202612170001_aura_rp_core.sql` et clique **Run**.
+4. Crée une troisième requête SQL et exécute `supabase/migrations/202612170002_aura_admin_api.sql`. Elle active les fonctions sécurisées utilisées par le tableau d'administration.
+5. Crée une quatrième requête SQL et exécute `supabase/migrations/202612170003_aura_jobs.sql`. Elle crée l'historique des métiers et les fonctions sécurisées d'affectation.
+6. Crée une cinquième requête SQL et exécute `supabase/migrations/202612170004_aura_job_missions.sql`. Elle ajoute les premières missions temporisées et un portefeuille AURA séparé, crédité uniquement par une fonction SQL. Cette version reste un prototype : elle ne vérifie pas encore un trajet ou une destination côté serveur.
 
-Ces scripts créent les profils, les personnages, les signalements et les affectations de métiers persistantes. Les rôles, l'argent et les données sensibles sont protégés contre les modifications directes par un joueur connecté.
-4. Crée une troisième requête SQL et exécute le fichier `supabase/migrations/202612170003_aura_jobs.sql`. Il crée l'historique des métiers et les fonctions sécurisées d'affectation.
-5. Crée une quatrième requête SQL et exécute `supabase/migrations/202612170004_aura_job_missions.sql`. Elle ajoute les premières missions temporisées et un portefeuille AURA séparé, crédité uniquement par une fonction SQL. Cette version est un prototype : elle ne vérifie pas encore un trajet ou une destination côté serveur.
+Ces migrations créent les profils, les personnages, les signalements, les fonctions d'administration et les affectations de métiers persistantes. Les rôles, l'argent et les données sensibles sont protégés contre les modifications directes par un joueur connecté.
 
 Après avoir créé ton compte fondateur et confirmé l'adresse e-mail, ouvre SQL Editor et exécute cette requête en remplaçant l'adresse par celle du compte que tu viens réellement de vérifier :
 
