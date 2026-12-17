@@ -382,6 +382,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const skinColor = typeof appearance?.skinTone === 'string' ? appearance.skinTone : '#c88962';
     const skinMaterial = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.78 });
     const topMaterial = new THREE.MeshStandardMaterial({ color: typeof appearance?.outfitColor === 'string' ? appearance.outfitColor : '#263b58', roughness: 0.72 });
+    const outfitStyle = typeof appearance?.outfitStyle === 'string' ? appearance.outfitStyle : 'streetwear';
     const pantsMaterial = new THREE.MeshStandardMaterial({ color: typeof appearance?.pantsColor === 'string' ? appearance.pantsColor : '#202a3a', roughness: 0.88 });
     const shoeMaterial = new THREE.MeshStandardMaterial({ color: typeof appearance?.shoeColor === 'string' ? appearance.shoeColor : '#f1f1ed', roughness: 0.82 });
     const hairMaterial = new THREE.MeshStandardMaterial({ color: typeof appearance?.hairColor === 'string' ? appearance.hairColor : '#29202a', roughness: 0.92 });
@@ -408,6 +409,18 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     // Sweat / veste avec torse, épaules, manches et poignets.
     addPart(new THREE.CapsuleGeometry(0.265, 0.48, 6, 12), topMaterial, [0, 1.22, 0]);
     addPart(new THREE.SphereGeometry(0.285, 14, 12), topMaterial, [0, 1.48, 0]);
+    // Silhouette distinctive pour chaque tenue choisie dans le créateur.
+    if (outfitStyle === 'casual') {
+      addPart(new THREE.SphereGeometry(0.19, 14, 10), topMaterial, [0, 1.52, -0.19], [1, 0.82, 0.72]); // capuche
+      addPart(new THREE.BoxGeometry(0.055, 0.2, 0.025), detailMaterial, [0, 1.22, 0.255]); // cordon du sweat
+    } else if (outfitStyle === 'elegant') {
+      addPart(new THREE.BoxGeometry(0.105, 0.42, 0.035), detailMaterial, [0, 1.27, 0.255]); // ouverture de veste
+      addPart(new THREE.BoxGeometry(0.09, 0.12, 0.035), shoeMaterial, [0, 1.49, 0.255]); // col clair
+      for (const side of [-1, 1]) addPart(new THREE.BoxGeometry(0.035, 0.035, 0.025), detailMaterial, [side * 0.075, 1.31, 0.27]);
+    } else {
+      addPart(new THREE.BoxGeometry(0.34, 0.09, 0.035), detailMaterial, [0, 1.08, 0.255]); // poche streetwear
+      addPart(new THREE.BoxGeometry(0.045, 0.23, 0.03), detailMaterial, [0, 1.27, 0.258]); // zip
+    }
     for (const side of [-1, 1]) {
       const sleeve = addPart(new THREE.CapsuleGeometry(0.105, 0.43, 5, 9), topMaterial, [side * 0.37, 1.22, 0], [1, 1, 1]);
       sleeve.rotation.z = side * -0.16;
