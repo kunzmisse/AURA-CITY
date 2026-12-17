@@ -396,6 +396,15 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     for (let x = -5; x <= 5; x++) {
       for (let z = -5; z <= 5; z++) {
         if (Math.abs(x) < 2 && Math.abs(z) < 2) continue;
+        // Emplacements réservés aux vrais modèles texturés (appartements et maison).
+        const isRealApartmentLot = x === 2 && z === 2;
+        const isRealHouseLot = x === -3 && z === 3;
+        if (isRealApartmentLot || isRealHouseLot) {
+          const lotX = x * 15 + (x < 0 ? -4 : 4);
+          const lotZ = z * 15;
+          buildingColliders.push({ minX: lotX - 6.8, maxX: lotX + 6.8, minZ: lotZ - 6.2, maxZ: lotZ + 6.2 });
+          continue;
+        }
         const side = x < 0 ? -1 : 1;
         const width = 4 + Math.random() * 5;
         const depth = 4 + Math.random() * 5;
@@ -499,6 +508,41 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
     }
 
+
+    // Architecture texturée réaliste CC0 : immeuble urbain et maison résidentielle.
+    // Les GLB contiennent leurs propres matériaux et textures PBR.
+    const cityArchitectureLoader = new GLTFLoader();
+    const loadCityLandmark = (url: string, x: number, z: number, scale: number, fallbackHeight: number, fallbackColor: number) => {
+      cityArchitectureLoader.load(url, (gltf) => {
+        const landmark = gltf.scene;
+        landmark.scale.setScalar(scale);
+        landmark.position.set(x, 0, z);
+        landmark.traverse((object) => {
+          if (object instanceof THREE.Mesh) {
+            object.castShadow = true;
+            object.receiveShadow = true;
+          }
+        });
+        scene.add(landmark);
+      }, undefined, () => {
+        // Bloc de secours si le CDN est temporairement indisponible.
+        const fallback = new THREE.Mesh(
+          new THREE.BoxGeometry(11, fallbackHeight, 10),
+          new THREE.MeshStandardMaterial({ color: fallbackColor, roughness: 0.88 })
+        );
+        fallback.position.set(x, fallbackHeight / 2, z);
+        fallback.castShadow = true;
+        scene.add(fallback);
+      });
+    };
+    loadCityLandmark(
+      'https://cdn.mint.gg/owned-artifacts/45dece1a5ddba598c2d931ff6c5715c9efe5457bd4642381aed5af4e02e15aed',
+      34, 30, 9, 17, 0xaaa99f
+    );
+    loadCityLandmark(
+      'https://cdn.mint.gg/owned-artifacts/b9e2049efd24e067cfa7aaedee54a0114889d118a834a927ffc0eca300619b9b',
+      -49, 45, 6, 11, 0x9b6550
+    );
 
     // Réseau de rues secondaires : relie les îlots d'immeubles au lieu d'un seul carrefour.
     const neighborhoodRoadMat = new THREE.MeshStandardMaterial({ color: 0x202a34, roughness: 0.96 });
