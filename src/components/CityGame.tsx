@@ -170,9 +170,25 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     }
 
     const buildingColliders: Array<{ minX: number; maxX: number; minZ: number; maxZ: number }> = [];
+    // Matériaux partagés entre les bâtiments : évite de recréer des centaines d'objets GPU.
     const buildingMats = [0x243b59, 0x1b2d49, 0x30445e, 0x182941, 0x26344a].map(
       color => new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.15 })
     );
+    const windowMat = new THREE.MeshStandardMaterial({
+      color: 0x7edcff, emissive: 0x1678aa, emissiveIntensity: 0.48,
+      metalness: 0.25, roughness: 0.3
+    });
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x101c2c, metalness: 0.45, roughness: 0.5 });
+    const shopPalette = [0x087bff, 0x00a98f, 0xd18a35, 0x9b59d0, 0x18a5bd];
+    const shopAwningMats = shopPalette.map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.62 }));
+    const shopSignMats = shopPalette.map(color => new THREE.MeshStandardMaterial({
+      color, emissive: color, emissiveIntensity: 0.28
+    }));
+    const shopGlass = new THREE.MeshStandardMaterial({
+      color: 0x183e58, emissive: 0x092a43, emissiveIntensity: 0.35,
+      metalness: 0.28, roughness: 0.22, transparent: true, opacity: 0.92
+    });
+    const shopDoorMat = new THREE.MeshStandardMaterial({ color: 0x172b3d, metalness: 0.5, roughness: 0.35 });
     for (let x = -5; x <= 5; x++) {
       for (let z = -5; z <= 5; z++) {
         if (Math.abs(x) < 2 && Math.abs(z) < 2) continue;
@@ -193,11 +209,6 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         scene.add(building);
 
         // Façades détaillées : fenêtres en grille, encadrements, corniche et enseigne lumineuse.
-        const windowMat = new THREE.MeshStandardMaterial({
-          color: 0x7edcff, emissive: 0x1678aa, emissiveIntensity: 0.48,
-          metalness: 0.25, roughness: 0.3
-        });
-        const frameMat = new THREE.MeshStandardMaterial({ color: 0x101c2c, metalness: 0.45, roughness: 0.5 });
         const columns = Math.max(2, Math.floor(width / 1.35));
         const rows = Math.max(2, Math.floor((height - 2) / 2.15));
         const windowWidth = Math.min(0.78, (width - 1) / columns * 0.62);
@@ -232,12 +243,9 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         rooftop.position.set(bx - width * 0.18, height + 0.48, bz);
         scene.add(rooftop);
         // Rez-de-chaussée commercial : vitrines, porte, auvent et enseigne propres à chaque façade.
-        const shopPalette = [0x087bff, 0x00a98f, 0xd18a35, 0x9b59d0, 0x18a5bd];
-        const shopColor = shopPalette[(Math.abs(x * 7 + z * 3)) % shopPalette.length];
-        const shopGlass = new THREE.MeshStandardMaterial({
-          color: 0x183e58, emissive: 0x092a43, emissiveIntensity: 0.35,
-          metalness: 0.28, roughness: 0.22, transparent: true, opacity: 0.92
-        });
+        const shopIndex = Math.abs(x * 7 + z * 3) % shopPalette.length;
+        const shopAwningMat = shopAwningMats[shopIndex];
+        const shopSignMat = shopSignMats[shopIndex];
         const storefront = new THREE.Mesh(
           new THREE.BoxGeometry(Math.min(width * 0.7, 2.8), 1.25, 0.09), shopGlass
         );
@@ -245,19 +253,19 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         scene.add(storefront);
         const shopDoor = new THREE.Mesh(
           new THREE.BoxGeometry(0.62, 1.8, 0.1),
-          new THREE.MeshStandardMaterial({ color: 0x172b3d, metalness: 0.5, roughness: 0.35 })
+          shopDoorMat
         );
         shopDoor.position.set(bx + width * 0.32, 0.92, bz + depth / 2 + 0.08);
         scene.add(shopDoor);
         const awning = new THREE.Mesh(
           new THREE.BoxGeometry(Math.min(width * 0.82, 3.7), 0.16, 0.72),
-          new THREE.MeshStandardMaterial({ color: shopColor, roughness: 0.62 })
+          shopAwningMat
         );
         awning.position.set(bx, 2.02, bz + depth / 2 + 0.38);
         scene.add(awning);
         const sign = new THREE.Mesh(
           new THREE.BoxGeometry(Math.min(width * 0.78, 3.5), 0.48, 0.14),
-          new THREE.MeshStandardMaterial({ color: shopColor, emissive: shopColor, emissiveIntensity: 0.28 })
+          shopSignMat
         );
         sign.position.set(bx, 2.42, bz + depth / 2 + 0.09);
         scene.add(sign);
