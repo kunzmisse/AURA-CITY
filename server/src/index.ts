@@ -124,6 +124,13 @@ const httpServer = createServer(async (req, res) => {
       sendJson(res, denied ? 403 : 400, { error: denied ? "Accès administrateur requis." : error.message });
       return;
     }
+    const resultShape = {
+      functionName,
+      dataType: data === null ? "null" : Array.isArray(data) ? "array" : typeof data,
+      dataKeys: data && typeof data === "object" && !Array.isArray(data) ? Object.keys(data as Record<string, unknown>) : [],
+      isArray: Array.isArray(data),
+    };
+    console.log("[admin] RPC response", JSON.stringify(resultShape));
     sendJson(res, 200, { data });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Erreur serveur.";
