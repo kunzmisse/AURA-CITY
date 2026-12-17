@@ -1007,161 +1007,65 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     player.position.set(0, 0, 0);
     scene.add(player);
 
-    // Véhicule sport AURA : carrosserie sculptée, vitrage, optiques, jantes et détails PBR.
-    // Le modèle reste procédural afin de ne pas dépendre d'un fichier 3D tiers non vérifié.
+    // Véhicules GLB réalistes : carrosseries et textures intégrées.
     const vehicle = new THREE.Group();
-    const carPaint = new THREE.MeshPhysicalMaterial({
-      color: 0x087bff, metalness: 0.82, roughness: 0.19,
-      clearcoat: 1, clearcoatRoughness: 0.075,
-      reflectivity: 0.9, envMapIntensity: 1.35
-    });
-    const glass = new THREE.MeshPhysicalMaterial({
-      color: 0x172b3b, metalness: 0.32, roughness: 0.075,
-      clearcoat: 1, clearcoatRoughness: 0.035,
-      transparent: true, opacity: 0.88, reflectivity: 1
-    });
-    const rubber = new THREE.MeshStandardMaterial({ color: 0x090c10, roughness: 0.92, metalness: 0.02 });
-    const alloy = new THREE.MeshStandardMaterial({ color: 0xb9c4ce, metalness: 0.96, roughness: 0.2 });
-    const darkMetal = new THREE.MeshStandardMaterial({ color: 0x18212a, metalness: 0.72, roughness: 0.34 });
-    const carbon = new THREE.MeshStandardMaterial({ color: 0x10151c, metalness: 0.48, roughness: 0.4 });
-    const headLampMat = new THREE.MeshPhysicalMaterial({ color: 0xd9f4ff, emissive: 0x8bdcff, emissiveIntensity: 1.35, roughness: 0.18 });
-    const tailLampMat = new THREE.MeshPhysicalMaterial({ color: 0xff243c, emissive: 0xd90020, emissiveIntensity: 1.4, roughness: 0.2 });
-    const addCarPart = (geometry: THREE.BufferGeometry, material: THREE.Material, position: [number, number, number], parent: THREE.Object3D = vehicle) => {
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.position.set(...position);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      parent.add(mesh);
-      return mesh;
-    };
-
-    // Silhouette basse et large, avec des ailes galbées et des extrémités resserrées.
-    const bodyShape = new THREE.Shape();
-    bodyShape.moveTo(-0.78, 0.34);
-    bodyShape.lineTo(-0.94, 0.43);
-    bodyShape.lineTo(-0.96, 0.72);
-    bodyShape.quadraticCurveTo(-0.92, 0.91, -0.7, 0.94);
-    bodyShape.lineTo(0.7, 0.94);
-    bodyShape.quadraticCurveTo(0.94, 0.9, 0.96, 0.7);
-    bodyShape.lineTo(0.91, 0.43);
-    bodyShape.lineTo(0.76, 0.34);
-    bodyShape.closePath();
-    const bodyGeometry = new THREE.ExtrudeGeometry(bodyShape, {
-      depth: 3.85, bevelEnabled: true, bevelSegments: 3,
-      steps: 1, bevelSize: 0.075, bevelThickness: 0.075, curveSegments: 8
-    });
-    bodyGeometry.translate(0, 0, -1.925);
-    addCarPart(bodyGeometry, carPaint, [0, 0, 0]);
-
-    // Bas de caisse et diffuseur arrière.
-    addCarPart(new THREE.BoxGeometry(1.78, 0.18, 2.85), carbon, [0, 0.39, -0.02]);
-    addCarPart(new THREE.BoxGeometry(1.72, 0.2, 0.48), darkMetal, [0, 0.39, -1.82]);
-    for (const side of [-1, 1]) {
-      addCarPart(new THREE.BoxGeometry(0.1, 0.17, 2.6), carbon, [side * 0.91, 0.43, -0.05]);
-    }
-
-    // Habitacle profilé et vitrages avant/arrière.
-    const cabinShape = new THREE.Shape();
-    cabinShape.moveTo(-0.67, 0.02);
-    cabinShape.lineTo(-0.55, 0.48);
-    cabinShape.quadraticCurveTo(-0.48, 0.62, -0.28, 0.65);
-    cabinShape.lineTo(0.34, 0.65);
-    cabinShape.quadraticCurveTo(0.53, 0.6, 0.65, 0.38);
-    cabinShape.lineTo(0.7, 0.02);
-    cabinShape.closePath();
-    const cabinGeometry = new THREE.ExtrudeGeometry(cabinShape, {
-      depth: 1.78, bevelEnabled: true, bevelSegments: 3,
-      bevelSize: 0.035, bevelThickness: 0.035, curveSegments: 10
-    });
-    cabinGeometry.translate(0, 0, -0.93);
-    addCarPart(cabinGeometry, glass, [0, 0.88, -0.24]);
-    addCarPart(new THREE.BoxGeometry(1.18, 0.045, 1.42), carPaint, [0, 1.54, -0.22]);
-    // Montants et séparation du pare-brise.
-    for (const side of [-1, 1]) {
-      const pillar = addCarPart(new THREE.BoxGeometry(0.075, 0.66, 0.09), darkMetal, [side * 0.57, 1.27, 0.49]);
-      pillar.rotation.x = -0.18;
-      const mirror = addCarPart(new THREE.BoxGeometry(0.2, 0.12, 0.22), carPaint, [side * 0.91, 1.05, 0.48]);
-      mirror.rotation.y = side * 0.12;
-      addCarPart(new THREE.BoxGeometry(0.045, 0.035, 0.08), glass, [side * 1.0, 1.06, 0.48]);
-      // Poignées et prises d'air latérales.
-      addCarPart(new THREE.BoxGeometry(0.22, 0.045, 0.035), darkMetal, [side * 0.965, 0.86, -0.45]);
-      addCarPart(new THREE.BoxGeometry(0.1, 0.12, 0.035), carbon, [side * 0.97, 0.62, -1.05]);
-    }
-
-    // Optiques avant, signature lumineuse arrière, calandre et échappements.
-    for (const side of [-1, 1]) {
-      const headlight = addCarPart(new THREE.BoxGeometry(0.48, 0.13, 0.09), headLampMat, [side * 0.59, 0.76, 1.91]);
-      headlight.rotation.y = side * -0.08;
-      const tail = addCarPart(new THREE.BoxGeometry(0.55, 0.12, 0.08), tailLampMat, [side * 0.58, 0.75, -1.94]);
-      tail.rotation.y = side * 0.08;
-      addCarPart(new THREE.CylinderGeometry(0.105, 0.105, 0.12, 16), alloy, [side * 0.62, 0.43, -1.98]).rotation.x = Math.PI / 2;
-    }
-    addCarPart(new THREE.BoxGeometry(0.78, 0.2, 0.055), carbon, [0, 0.57, 1.94]);
-    addCarPart(new THREE.BoxGeometry(1.12, 0.1, 0.08), carbon, [0, 0.43, -1.98]);
-    // Lame avant et petit aileron arrière.
-    addCarPart(new THREE.BoxGeometry(1.92, 0.09, 0.3), carbon, [0, 0.34, 1.82]);
-    addCarPart(new THREE.BoxGeometry(1.48, 0.075, 0.28), carbon, [0, 1.22, -1.65]);
-    for (const side of [-1, 1]) {
-      addCarPart(new THREE.BoxGeometry(0.08, 0.28, 0.08), darkMetal, [side * 0.58, 1.08, -1.53]);
-    }
-
-    // Quatre roues détaillées avec pneus, flancs, jantes métalliques et moyeux.
     const wheelGroups: THREE.Group[] = [];
     const frontWheelGroups: THREE.Group[] = [];
-    for (const side of [-1, 1]) {
-      for (const z of [-1.22, 1.22]) {
-        const wheelGroup = new THREE.Group();
-        wheelGroup.position.set(side * 0.94, 0.43, z);
-        vehicle.add(wheelGroup);
-        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.27, 40, 1), rubber);
-        tire.rotation.z = Math.PI / 2;
-        tire.castShadow = true;
-        tire.receiveShadow = true;
-        wheelGroup.add(tire);
-        // Flancs et fines rainures de sculpture visibles sur les pneus.
-        for (const offset of [-0.139, 0.139]) {
-          const sidewall = new THREE.Mesh(
-            new THREE.TorusGeometry(0.315, 0.018, 6, 40),
-            darkMetal
-          );
-          sidewall.rotation.y = Math.PI / 2;
-          sidewall.position.x = offset;
-          wheelGroup.add(sidewall);
-        }
-        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.255, 0.255, 0.245, 24, 1), alloy);
-        rim.rotation.z = Math.PI / 2;
-        wheelGroup.add(rim);
-        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.29, 20), darkMetal);
-        hub.rotation.z = Math.PI / 2;
-        wheelGroup.add(hub);
-        const outerRing = new THREE.Mesh(new THREE.TorusGeometry(0.245, 0.025, 8, 24), darkMetal);
-        outerRing.rotation.y = Math.PI / 2;
-        outerRing.position.x = side * 0.126;
-        wheelGroup.add(outerRing);
-        for (let spoke = 0; spoke < 5; spoke += 1) {
-          const angle = (spoke / 5) * Math.PI * 2;
-          const spokeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.22, 0.055), alloy);
-          spokeMesh.position.set(side * 0.132, Math.cos(angle) * 0.13, Math.sin(angle) * 0.13);
-          spokeMesh.rotation.x = angle;
-          wheelGroup.add(spokeMesh);
-        }
-        wheelGroups.push(wheelGroup);
-        if (z > 0) frontWheelGroups.push(wheelGroup);
+    const vehicleLoader = new GLTFLoader();
+    const vehicleModelUrls = [
+      'https://cdn.mint.gg/owned-artifacts/ae7f89e79ee0f1ac526fe373eaf9c452a6e4840aebdeeca741fa8aac7dd50947',
+      'https://cdn.mint.gg/owned-artifacts/925ca97df63c57783b5a6fa5c456f2c91a097e42342f5af345553e3425cda555',
+      'https://cdn.mint.gg/owned-artifacts/dd36fbf555e89d61484236d00643b3b5fb1b617a2944090ef9a8a751a2e70294',
+      'https://cdn.mint.gg/owned-artifacts/acc954efb46bff72fba0f3f1135e5a658b6bce6c5882ff1c2259c78f5ab1bfe4'
+    ];
+    const vehicleModelCache = new Map<string, Promise<THREE.Group>>();
+    const getVehicleModel = (url: string) => {
+      let pending = vehicleModelCache.get(url);
+      if (!pending) {
+        pending = new Promise<THREE.Group>((resolve, reject) => {
+          vehicleLoader.load(url, gltf => resolve(gltf.scene), undefined, reject);
+        });
+        vehicleModelCache.set(url, pending);
       }
-    }
-
-    // Plaques et détails de carrosserie : lignes de portes et prises d'air.
-    const doorLineMat = new THREE.LineBasicMaterial({ color: 0x172b43, transparent: true, opacity: 0.72 });
-    for (const side of [-1, 1]) {
-      const seamPoints = [
-        new THREE.Vector3(side * 0.974, 0.9, 0.15),
-        new THREE.Vector3(side * 0.974, 0.55, 0.12),
-        new THREE.Vector3(side * 0.974, 0.49, -0.92),
-        new THREE.Vector3(side * 0.82, 0.48, -1.18)
-      ];
-      const seam = new THREE.Line(new THREE.BufferGeometry().setFromPoints(seamPoints), doorLineMat);
-      vehicle.add(seam);
-    }
+      return pending;
+    };
+    let vehicleLoadVersion = 0;
+    const loadVehicleVisual = async (index: number) => {
+      const version = ++vehicleLoadVersion;
+      const url = vehicleModelUrls[index];
+      try {
+        const source = await getVehicleModel(url);
+        if (version !== vehicleLoadVersion) return;
+        const model = source.clone(true);
+        model.updateMatrixWorld(true);
+        const initialBounds = new THREE.Box3().setFromObject(model);
+        const initialSize = new THREE.Vector3();
+        initialBounds.getSize(initialSize);
+        if (initialSize.z <= 0 || initialSize.y <= 0) throw new Error('Dimensions du modèle invalides');
+        model.scale.setScalar(3.85 / initialSize.z);
+        model.updateMatrixWorld(true);
+        const bounds = new THREE.Box3().setFromObject(model);
+        const center = bounds.getCenter(new THREE.Vector3());
+        model.position.set(-center.x, -bounds.min.y, -center.z);
+        model.traverse(object => {
+          if (object instanceof THREE.Mesh) {
+            object.castShadow = true;
+            object.receiveShadow = true;
+            const materials = Array.isArray(object.material) ? object.material : [object.material];
+            materials.forEach(material => {
+              const pbr = material as THREE.MeshStandardMaterial;
+              pbr.envMapIntensity = 1.35;
+              if (pbr.roughness > 0.42) pbr.roughness = 0.42;
+            });
+          }
+        });
+        vehicle.clear();
+        vehicle.add(model);
+        vehicle.scale.set(1, 1, 1);
+      } catch (error) {
+        console.warn('AURA RP : impossible de charger le modèle 3D du véhicule', url, error);
+      }
+    };
     vehicle.position.set(3, 0, 3);
     scene.add(vehicle);
     let driving = false;
@@ -1262,17 +1166,16 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     };
     refuelButton?.addEventListener('click', refuelVehicle);
     const vehicleCatalog = [
-      { name: 'NEBULA SPORT', type: 'Coupé sportive', color: 0x087bff, scale: [1, 1, 1], description: 'Agile et rapide · équilibre sport' },
-      { name: 'AURA SEDAN', type: 'Berline', color: 0x8c9aaa, scale: [1.04, 1, 1.08], description: 'Confort et stabilité · conduite souple' },
-      { name: 'CITY X', type: 'SUV urbain', color: 0x13a887, scale: [1.13, 1.16, 1.08], description: 'Gabarit haut · présence en ville' },
-      { name: 'NIGHT GT', type: 'GT premium', color: 0x9b59d0, scale: [1.08, 0.94, 1.16], description: 'Style premium · grande routière' }
+      { name: 'NEBULA SPORT', type: 'Supercar', description: 'Coupé sportive · carrosserie détaillée' },
+      { name: 'AURA TUNER', type: 'Coupé JDM', description: 'Style street · jantes sport et aileron' },
+      { name: 'CITY MUSCLE', type: 'Muscle car', description: 'Grand capot · silhouette musclée' },
+      { name: 'NIGHT GT', type: 'Coupé premium', description: 'Ligne élégante · finition brillante' }
     ];
     let selectedVehicleIndex = 0;
     const applyVehicleSelection = (index: number) => {
       selectedVehicleIndex = (index + vehicleCatalog.length) % vehicleCatalog.length;
       const selected = vehicleCatalog[selectedVehicleIndex];
-      carPaint.color.setHex(selected.color);
-      vehicle.scale.set(selected.scale[0], selected.scale[1], selected.scale[2]);
+      loadVehicleVisual(selectedVehicleIndex);
       const name = document.getElementById('aura-garage-name');
       const type = document.getElementById('aura-garage-type');
       const description = document.getElementById('aura-garage-description');
