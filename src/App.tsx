@@ -212,12 +212,6 @@ export default function App() {
     } finally { setBusy(false); }
   };
 
-  const signInSocial = async (provider: 'google' | 'facebook' | 'discord') => {
-    if (!supabase) { setMessage('La connexion sociale attend la configuration Supabase.'); setShowAuth(true); return; }
-    setBusy(true); setMessage('');
-    const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.origin } });
-    if (error) { setMessage(error.message); setBusy(false); }
-  };
   const navigatePage = (page: SitePage) => { setActivePage(page); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'instant' }); };
 
   const signOut = async () => { await supabase?.auth.signOut(); setPlaying(false); setProfile(null); };
@@ -262,7 +256,6 @@ export default function App() {
               <button className="dashboard-primary" type="submit" disabled={busy}>{busy?'Chargement…':authMode==='login'?'SE CONNECTER':'CRÉER MON COMPTE'}</button>
               {message && <small className="auth-tile-message">{message}</small>}
             </form>
-            <div className="social-auth-buttons social-auth-compact"><button type="button" onClick={() => signInSocial('google')}>G Google</button><button type="button" onClick={() => signInSocial('facebook')}>f Facebook</button><button type="button" onClick={() => signInSocial('discord')}>◉ Discord</button></div>
             {session && <small className="tile-note">Connecté : {displayName}</small>}
           </article>
           <article className="showcase-tile showcase-character dashboard-character">
@@ -387,8 +380,6 @@ export default function App() {
           <label>MOT DE PASSE<input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 caractères minimum" minLength={8} required/></label>
           <button className="btn-primary btn-large full" disabled={busy}>{busy?'PATIENTE...':authMode==='signup'?'CRÉER MON COMPTE':'ME CONNECTER'} <ArrowRight size={17}/></button>
         </form>
-        <div className="social-auth-divider"><span>OU CONTINUER AVEC</span></div>
-        <div className="social-auth-buttons"><button type="button" disabled={busy} onClick={() => signInSocial('google')}><b>G</b> Google</button><button type="button" disabled={busy} onClick={() => signInSocial('facebook')}><b>f</b> Facebook</button><button type="button" disabled={busy} onClick={() => signInSocial('discord')}><b>◉</b> Discord</button></div>
         {message && <p className="form-message">{message}</p>}
         {!isSupabaseConfigured && <p className="config-note"><LockKeyhole size={14}/> Authentification en attente de la configuration des variables Supabase.</p>}
         <small className="auth-foot">En continuant, tu acceptes les règles de la communauté AURA RP.</small>
