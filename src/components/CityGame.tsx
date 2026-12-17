@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { createCharacter } from 'ara3d';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Client } from 'colyseus.js';
@@ -817,83 +818,6 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     player.position.set(0, 0, 0);
     scene.add(player);
 
-    // Personnages humains riggés homme/femme avec animations Idle, Walk et Run.
-    // Assets CC BY 4.0 : vinish.dev, crédit ajouté dans les crédits du jeu.
-    const humanModelLoader = new GLTFLoader();
-    const humanModelUrls: Record<string, string> = {
-      male: 'https://models.vinish.dev/animations/mannequin-man.glb',
-      female: 'https://models.vinish.dev/animations/mannequin-woman.glb'
-    };
-    const humanModels: Record<string, any> = {};
-    let playerMixer: THREE.AnimationMixer | null = null;
-    let playerActions: Record<string, THREE.AnimationAction> = {};
-    let currentPlayerAction = '';
-    const remoteAnimators = new Map<string, { mixer: THREE.AnimationMixer; actions: Record<string, THREE.AnimationAction>; current: string }>();
-
-    const createAnimator = (root: THREE.Object3D, gltf: any) => {
-      const mixer = new THREE.AnimationMixer(root);
-      const actions: Record<string, THREE.AnimationAction> = {};
-      for (const clip of gltf.animations || []) {
-        const name = clip.name.toLowerCase();
-        if (name === 'idle') actions.idle = mixer.clipAction(clip);
-        else if (name === 'walk') actions.walk = mixer.clipAction(clip);
-        else if (name === 'run') actions.run = mixer.clipAction(clip);
-      }
-      const initial = actions.idle || actions.walk || actions.run;
-      if (initial) initial.reset().play();
-      return { mixer, actions, current: initial === actions.idle ? 'idle' : initial === actions.walk ? 'walk' : 'run' };
-    };
-    const switchAnimation = (animator: { mixer: THREE.AnimationMixer; actions: Record<string, THREE.AnimationAction>; current: string }, next: string) => {
-      const action = animator.actions[next] || animator.actions.idle || animator.actions.walk || animator.actions.run;
-      if (!action || animator.current === next) return;
-      const previous = animator.actions[animator.current];
-      action.reset().fadeIn(0.18).play();
-      if (previous && previous !== action) previous.fadeOut(0.18);
-      animator.current = next;
-    };
-    const installHumanModel = (root: THREE.Group, gender: string, remoteId?: string) => {
-      const gltf = humanModels[gender] || humanModels.male;
-      if (!gltf) return;
-      const model = cloneSkeleton(gltf.scene);
-      model.scale.setScalar(1.08);
-      model.position.set(0, 0, 0);
-      model.traverse((object: THREE.Object3D) => {
-        if (object instanceof THREE.Mesh) {
-          object.castShadow = true;
-          object.receiveShadow = true;
-        }
-      });
-      if (remoteId) {
-        root.children.slice().forEach(child => {
-          if (!(child instanceof THREE.Sprite)) root.remove(child);
-        });
-      } else {
-        root.children.forEach(child => { child.visible = false; });
-      }
-      model.name = 'aura-rigged-human';
-      root.userData.gender = gender;
-      root.add(model);
-      const animator = createAnimator(model, gltf);
-      if (remoteId) remoteAnimators.set(remoteId, animator);
-      else {
-        playerMixer = animator.mixer;
-        playerActions = animator.actions;
-        currentPlayerAction = animator.current;
-      }
-    };
-    for (const gender of ['male', 'female']) {
-      humanModelLoader.load(humanModelUrls[gender], (gltf) => {
-        humanModels[gender] = gltf;
-        if (gender === (appearance?.gender === 'female' ? 'female' : 'male')) installHumanModel(player, gender);
-        remotePlayers.forEach((remoteAvatar, sessionId) => {
-          const remote = room?.state?.players?.get(sessionId);
-          if ((remote?.gender || 'male') === gender) installHumanModel(remoteAvatar, gender, sessionId);
-        });
-      }, undefined, (error) => {
-        console.warn('Modèle humain '+gender+' indisponible :', error);
-      });
-    }
-
     // Premier véhicule conduisible : modèle procédural léger, sans asset externe.
     const vehicle = new THREE.Group();
     const carPaint = new THREE.MeshStandardMaterial({ color: 0x087bff, metalness: 0.62, roughness: 0.28 });
@@ -1028,6 +952,89 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const keys: Record<string, boolean> = {};
     let room: any = null;
     const remotePlayers = new Map<string, THREE.Group>();
+    type AraAnimator = { character: any; mixer: THREE.AnimationMixer; locomotion: any; speed: number };
+    let playerCharacter: any = null;
+    let playerMixer: THREE.AnimationMixer | null = null;
+    let playerLocomotion: any = null;
+    const remoteAnimators = new Map<string, AraAnimator>();
+
+    const createAuraCharacter = async (data: Record<string, unknown>) => {
+      const gender = data.gender === 'female' ? 'female' : 'male';
+      const female = gender === 'female';
+      const ageValue = Number(data.age);
+      const ageYears = Number.isFinite(ageValue) ? THREE.MathUtils.clamp(Math.round(ageValue), 18, 80) : 25;
+      const style = typeof data.outfitStyle === 'string' ? data.outfitStyle : 'streetwear';
+      const outfit = style === 'elegant'
+        ? (female ? 'female_elegantsuit01' : 'male_elegantsuit01')
+        : style === 'casual' || style === 'jacket'
+          ? (female ? 'female_casualsuit01' : 'male_casualsuit01')
+          : 'set_street_tee_jeans';
+      const tone = typeof data.skinTone === 'string' ? data.skinTone.toLowerCase() : '#d7a47b';
+      const skinGroup = tone === '#70452f' || tone === '#a96f4d' ? 'african' : 'caucasian';
+      const ageGroup = ageYears >= 60 ? 'old' : ageYears >= 35 ? 'middleage' : 'young';
+      const hairChoice = typeof data.hair === 'string' ? data.hair : 'short';
+      const hair = hairChoice === 'shaved' ? 'none' : hairChoice === 'long' ? 'long01' : hairChoice === 'curly' ? 'afro01' : 'short01';
+      const hairColor = typeof data.hairColor === 'string' ? data.hairColor : '#29202a';
+      const outfitColor = typeof data.outfitColor === 'string' ? data.outfitColor : '#263b58';
+      const shoeColor = typeof data.shoeColor === 'string' ? data.shoeColor : '#f1f1ed';
+      const characterInput = {
+        kind: 'ara-character',
+        version: 1,
+        preset: female ? 'The Female Executive' : 'The Adventurer',
+        params: {
+          name: typeof data.name === 'string' ? data.name : 'Citoyen AURA',
+          gender: female ? 0 : 1,
+          ageYears,
+          skin: `${ageGroup}_${skinGroup}_${female ? 'female' : 'male'}`,
+          hair,
+          hairColor,
+          outfit,
+          outfitPattern: 'solid',
+          rig: 'game',
+          faceBones: true
+        }
+      };
+      return createCharacter(characterInput, {
+        animations: ['idle', 'walk', 'run'],
+        detail: 'medium',
+        colors: { outfit: outfitColor, shoes: shoeColor }
+      });
+    };
+
+    const installAraCharacter = (root: THREE.Group, character: any, remoteId?: string) => {
+      if (remoteId) {
+        root.children.slice().forEach(child => {
+          if (!(child instanceof THREE.Sprite)) root.remove(child);
+        });
+      } else {
+        root.children.forEach(child => { child.visible = false; });
+      }
+      character.scene.name = 'aura-real-human';
+      character.scene.position.set(0, 0, 0);
+      character.scene.traverse((object: THREE.Object3D) => {
+        if (object instanceof THREE.Mesh) {
+          object.castShadow = true;
+          object.receiveShadow = true;
+        }
+      });
+      root.add(character.scene);
+      const mixer = new THREE.AnimationMixer(character.scene);
+      const locomotion = character.locomotion(mixer);
+      const animator: AraAnimator = { character, mixer, locomotion, speed: 0 };
+      if (remoteId) remoteAnimators.set(remoteId, animator);
+      else {
+        playerCharacter = character;
+        playerMixer = mixer;
+        playerLocomotion = locomotion;
+      }
+    };
+
+    createAuraCharacter({ ...(appearance || {}), name: username }).then(character => {
+      installAraCharacter(player, character);
+      console.info('AURA realistic human character loaded', character.height, 'm');
+    }).catch(error => {
+      console.error('AURA realistic human character could not be generated; keeping the temporary fallback avatar.', error);
+    });
     const chatLog = document.getElementById('aura-chat-log');
     const chatInput = document.getElementById('aura-chat-input') as HTMLInputElement | null;
     const chatSend = document.getElementById('aura-chat-send');
@@ -1101,7 +1108,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           avatar.position.set(remote.x, remote.y || 0, remote.z);
           avatar.rotation.y = remote.rotation;
           const remoteAnimator = remoteAnimators.get(sessionId);
-          if (remoteAnimator) switchAnimation(remoteAnimator, remote.running ? 'run' : remote.moving ? 'walk' : 'idle');
+          if (remoteAnimator) remoteAnimator.speed = remote.running ? 3.5 : remote.moving ? 1.3 : 0;
           avatar.traverse((object) => {
             if (!(object instanceof THREE.Mesh)) return;
             const materials = Array.isArray(object.material) ? object.material : [object.material];
@@ -1115,6 +1122,21 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
             });
           });
         };
+        createAuraCharacter({
+          gender: remote.gender === 'female' ? 'female' : 'male',
+          age: remote.age,
+          skinTone: remote.skinTone,
+          outfitColor: remote.outfitColor,
+          pantsColor: remote.pantsColor,
+          shoeColor: remote.shoeColor,
+          hairColor: remote.hairColor,
+          hair: remote.hair,
+          outfitStyle: remote.outfitStyle,
+          name: remote.username
+        }).then((character) => {
+          if (!remotePlayers.has(sessionId)) { character.dispose(); return; }
+          installAraCharacter(avatar, character, sessionId);
+        }).catch((error) => console.warn('Impossible de générer le personnage 3D de', remote.username, error));
         applyRemoteState();
         remote.onChange(applyRemoteState);
         setNetworkStatus(`Connecté · ${joined.state.players.size} joueur(s)`);
@@ -1133,7 +1155,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
               object.material.dispose();
             }
           });
-          remoteAnimators.get(sessionId)?.mixer.stopAllAction();
+          const remoteAnimator = remoteAnimators.get(sessionId);
+          if (remoteAnimator) { remoteAnimator.mixer.stopAllAction(); remoteAnimator.character.dispose(); }
           remoteAnimators.delete(sessionId);
           remotePlayers.delete(sessionId);
         }
@@ -1398,14 +1421,15 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       if (townHallStatus && !townHallPanel?.classList.contains('is-open')) townHallStatus.textContent = nearTownHall ? 'Tu es devant l’entrée. Appuie sur G ou le bouton Mairie.' : 'Approche de l’entrée principale pour accéder aux services.';
       const movingOnFoot = !driving && direction.lengthSq() > 0.001;
       const desiredPlayerAction = sprinting ? 'run' : movingOnFoot ? 'walk' : 'idle';
-      if (playerMixer) {
-        const animator = { mixer: playerMixer, actions: playerActions, current: currentPlayerAction };
-        switchAnimation(animator, desiredPlayerAction);
-        currentPlayerAction = animator.current;
-      }
-      const gaitSpeed = sprinting ? 13 : 9;
+      if (playerLocomotion) playerLocomotion.speed = driving ? 0 : sprinting ? 3.5 : movingOnFoot ? 1.3 : 0;
       playerMixer?.update(delta);
-      remoteAnimators.forEach(animator => animator.mixer.update(delta));
+      playerCharacter?.update(delta);
+      remoteAnimators.forEach(animator => {
+        animator.locomotion.speed = animator.speed;
+        animator.mixer.update(delta);
+        animator.character.update(delta);
+      });
+      const gaitSpeed = sprinting ? 13 : 9;
       const gait = clock.elapsedTime * gaitSpeed;
       const gaitAmount = movingOnFoot ? (sprinting ? 0.72 : 0.48) : 0;
       animatedLegs.forEach((leg, index) => {
@@ -1550,6 +1574,9 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           }
         });
       });
+      playerCharacter?.dispose();
+      remoteAnimators.forEach(animator => animator.character.dispose());
+      remoteAnimators.clear();
       renderer.dispose();
       renderer.domElement.remove();
     };
