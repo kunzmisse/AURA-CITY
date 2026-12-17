@@ -2,7 +2,7 @@ import { Server } from "@colyseus/core";
 import { WebSocketTransport } from "@colyseus/ws-transport";
 import { createServer } from "http";
 import { createClient } from "@supabase/supabase-js";
-import { AuraRoom } from "./AuraRoom.js";
+import { AuraRoom, getAuraOnlinePlayers } from "./AuraRoom.js";
 import { supabase } from "./supabase.js";
 
 
@@ -51,6 +51,10 @@ const httpServer = createServer(async (req, res) => {
       "access-control-max-age": "600",
     });
     res.end();
+    return;
+  }
+  if (url.pathname === "/online" && req.method === "GET") {
+    sendJson(res, 200, { online: getAuraOnlinePlayers() });
     return;
   }
   if (url.pathname === "/health" && req.method === "GET") {
