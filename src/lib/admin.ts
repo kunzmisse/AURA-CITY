@@ -45,5 +45,22 @@ export async function adminRequest<T>(session: Session, path: string, method = '
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.error || 'Erreur de communication avec le serveur.');
-  return payload.data as T;
+
+  let result: unknown = payload?.data ?? payload;
+  if (path === '/admin/players' || path === '/admin/reports') {
+    // Accepte le tableau direct et les enveloppes courantes renvoyées par
+    // les versions précédentes de l'API, sans transformer un objet arbitraire.
+    if (typeof result === 'string') {
+      try { result = JSON.parse(result); } catch { /* message détaillé ci-dessous */ }
+    }
+    if (!Array.isArray(result) && result && typeof result === 'object') {
+      const wrapped = result as Record<string, unknown>;
+      result = wrapped.data ?? wrapped.players ?? wrapped.reports ?? wrapped.items ?? wrapped.rows ?? wrapped.result ?? result;
+    }
+    if (!Array.isArray(result)) {
+      const shape = result === null ? 'null' : Array.isArray(result) ? 'tableau' : typeof result === 'object' ? Object.keys(result as object).join(', ') || 'objet vide' : typeof result;
+      throw new Error(`Réponse API incorrecte pour ${path} (format reçu : ${shape}). Vérifie que le serveur temps réel est à jour et que la migration admin Supabase a été exécutée.`);
+    }
+  }
+  return result as T;
 }
