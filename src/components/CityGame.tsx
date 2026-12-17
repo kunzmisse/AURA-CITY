@@ -166,6 +166,26 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     let driving = false;
     let vehicleSpeed = 0;
     let vehicleSteer = 0;
+    const vehicleCatalog = [
+      { name: 'NEBULA SPORT', type: 'Coupé sportive', color: 0x087bff, scale: [1, 1, 1], description: 'Agile et rapide · équilibre sport' },
+      { name: 'AURA SEDAN', type: 'Berline', color: 0x8c9aaa, scale: [1.04, 1, 1.08], description: 'Confort et stabilité · conduite souple' },
+      { name: 'CITY X', type: 'SUV urbain', color: 0x13a887, scale: [1.13, 1.16, 1.08], description: 'Gabarit haut · présence en ville' },
+      { name: 'NIGHT GT', type: 'GT premium', color: 0x9b59d0, scale: [1.08, 0.94, 1.16], description: 'Style premium · grande routière' }
+    ];
+    let selectedVehicleIndex = 0;
+    const applyVehicleSelection = (index: number) => {
+      selectedVehicleIndex = (index + vehicleCatalog.length) % vehicleCatalog.length;
+      const selected = vehicleCatalog[selectedVehicleIndex];
+      carPaint.color.setHex(selected.color);
+      vehicle.scale.set(selected.scale[0], selected.scale[1], selected.scale[2]);
+      const name = document.getElementById('aura-garage-name');
+      const type = document.getElementById('aura-garage-type');
+      const description = document.getElementById('aura-garage-description');
+      if (name) name.textContent = selected.name;
+      if (type) type.textContent = selected.type;
+      if (description) description.textContent = selected.description;
+      if (garageIndex) garageIndex.textContent = `${String(selectedVehicleIndex + 1).padStart(2, '0')} / ${String(vehicleCatalog.length).padStart(2, '0')}`;
+    };
 
     const keys: Record<string, boolean> = {};
     let room: any = null;
@@ -319,6 +339,33 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
     };
     vehicleButton?.addEventListener('click', toggleVehicle);
+    const garagePanel = document.getElementById('aura-garage-panel');
+    const garageToggle = document.getElementById('aura-garage-toggle');
+    const garageClose = document.getElementById('aura-garage-close');
+    const garageIndex = document.getElementById('aura-garage-index');
+    const garagePrevious = document.getElementById('aura-garage-previous');
+    const garageNext = document.getElementById('aura-garage-next');
+    const garageSelect = document.getElementById('aura-garage-select');
+    const toggleGarage = () => {
+      if (driving) return;
+      if (garagePanel) garagePanel.classList.toggle('is-open');
+    };
+    const previousVehicle = () => applyVehicleSelection(selectedVehicleIndex - 1);
+    const nextVehicle = () => applyVehicleSelection(selectedVehicleIndex + 1);
+    const selectGarageVehicle = () => {
+      if (garagePanel) garagePanel.classList.remove('is-open');
+      vehicle.position.set(player.position.x + 3, 0, player.position.z + 3);
+      vehicle.rotation.y = player.rotation.y;
+      vehicleSpeed = 0;
+      if (vehicleButton) vehicleButton.textContent = '🚗 Entrer';
+      if (garageToggle) garageToggle.textContent = 'GARAGE · ' + vehicleCatalog[selectedVehicleIndex].name;
+    };
+    garageToggle?.addEventListener('click', toggleGarage);
+    garageClose?.addEventListener('click', () => garagePanel?.classList.remove('is-open'));
+    garagePrevious?.addEventListener('click', previousVehicle);
+    garageNext?.addEventListener('click', nextVehicle);
+    garageSelect?.addEventListener('click', selectGarageVehicle);
+    applyVehicleSelection(0);
     const jumpButton = document.getElementById('move-jump');
     const jumpTouch = () => { if (grounded) { verticalVelocity = 6.2; grounded = false; } };
     jumpButton?.addEventListener('pointerdown', jumpTouch);
@@ -449,6 +496,11 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       cleanTouch.forEach(fn => fn?.());
       jumpButton?.removeEventListener('pointerdown', jumpTouch);
       vehicleButton?.removeEventListener('click', toggleVehicle);
+      garageToggle?.removeEventListener('click', toggleGarage);
+      garageClose?.removeEventListener('click', () => garagePanel?.classList.remove('is-open'));
+      garagePrevious?.removeEventListener('click', previousVehicle);
+      garageNext?.removeEventListener('click', nextVehicle);
+      garageSelect?.removeEventListener('click', selectGarageVehicle);
       scene.traverse(obj => {
         if (obj instanceof THREE.Mesh) {
           obj.geometry.dispose();
@@ -466,7 +518,16 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
   return <div className="game-shell">
     <div className="game-topbar">
       <div><strong>AURA <span>RP</span></strong><small>VILLE LIBRE · PROTOTYPE</small></div>
-      <button className="hud-exit" onClick={onExit}>QUITTER</button>
+      <div className="game-top-actions"><button id="aura-garage-toggle" className="hud-garage">GARAGE</button><button className="hud-exit" onClick={onExit}>QUITTER</button></div>
+    </div>
+    <div id="aura-garage-panel" className="aura-garage-panel">
+      <div className="garage-panel-head"><span>NEBULA STUDIO · VÉHICULES</span><button id="aura-garage-close" aria-label="Fermer le garage">✕</button></div>
+      <div className="garage-preview-icon">🚘</div>
+      <small id="aura-garage-type">Coupé sportive</small>
+      <h2 id="aura-garage-name">NEBULA SPORT</h2>
+      <p id="aura-garage-description">Agile et rapide · équilibre sport</p>
+      <div className="garage-picker"><button id="aura-garage-previous" aria-label="Véhicule précédent">‹</button><span>MODÈLE <b id="aura-garage-index">01 / 04</b></span><button id="aura-garage-next" aria-label="Véhicule suivant">›</button></div>
+      <button id="aura-garage-select" className="garage-confirm">SORTIR CE VÉHICULE</button>
     </div>
     <div id="aura-speedometer" className="aura-speedometer">À PIED</div><div className="game-minimap" aria-label="Mini-carte de la ville"><span className="map-label">AURA CITY</span><i className="map-road map-road-one"/><i className="map-road map-road-two"/><i className="map-road map-road-three"/><b id="aura-map-player" /></div>
     <div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD · MAJ courir · ESPACE sauter · E entrer/sortir du véhicule · Glisse pour tourner la caméra</span><small>{username} · {networkStatus}</small></div>
