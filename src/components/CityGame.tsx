@@ -818,25 +818,147 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     player.position.set(0, 0, 0);
     scene.add(player);
 
-    // Premier véhicule conduisible : modèle procédural léger, sans asset externe.
+    // Véhicule sport AURA : carrosserie sculptée, vitrage, optiques, jantes et détails PBR.
+    // Le modèle reste procédural afin de ne pas dépendre d'un fichier 3D tiers non vérifié.
     const vehicle = new THREE.Group();
-    const carPaint = new THREE.MeshStandardMaterial({ color: 0x087bff, metalness: 0.62, roughness: 0.28 });
-    const glass = new THREE.MeshStandardMaterial({ color: 0x102b43, metalness: 0.35, roughness: 0.18 });
-    const tireMat = new THREE.MeshStandardMaterial({ color: 0x090d14, roughness: 0.95 });
-    const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.55, 3.6), carPaint);
-    chassis.position.y = 0.68; chassis.castShadow = true; vehicle.add(chassis);
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.72, 1.75), glass);
-    cabin.position.set(0, 1.28, -0.25); cabin.castShadow = true; vehicle.add(cabin);
-    const hood = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.18, 0.85), carPaint);
-    hood.position.set(0, 0.94, 1.18); vehicle.add(hood);
-    const headLampMat = new THREE.MeshBasicMaterial({ color: 0x9deaff });
+    const carPaint = new THREE.MeshPhysicalMaterial({
+      color: 0x087bff, metalness: 0.72, roughness: 0.23,
+      clearcoat: 1, clearcoatRoughness: 0.12
+    });
+    const glass = new THREE.MeshPhysicalMaterial({
+      color: 0x101c2a, metalness: 0.38, roughness: 0.12,
+      clearcoat: 0.9, transparent: true, opacity: 0.94
+    });
+    const rubber = new THREE.MeshStandardMaterial({ color: 0x080b10, roughness: 0.96 });
+    const alloy = new THREE.MeshStandardMaterial({ color: 0x9ca9b5, metalness: 0.92, roughness: 0.24 });
+    const darkMetal = new THREE.MeshStandardMaterial({ color: 0x18212a, metalness: 0.72, roughness: 0.34 });
+    const carbon = new THREE.MeshStandardMaterial({ color: 0x10151c, metalness: 0.48, roughness: 0.4 });
+    const headLampMat = new THREE.MeshPhysicalMaterial({ color: 0xd9f4ff, emissive: 0x8bdcff, emissiveIntensity: 1.35, roughness: 0.18 });
+    const tailLampMat = new THREE.MeshPhysicalMaterial({ color: 0xff243c, emissive: 0xd90020, emissiveIntensity: 1.4, roughness: 0.2 });
+    const addCarPart = (geometry: THREE.BufferGeometry, material: THREE.Material, position: [number, number, number], parent: THREE.Object3D = vehicle) => {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(...position);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      parent.add(mesh);
+      return mesh;
+    };
+
+    // Silhouette basse et large, avec des ailes galbées et des extrémités resserrées.
+    const bodyShape = new THREE.Shape();
+    bodyShape.moveTo(-0.78, 0.34);
+    bodyShape.lineTo(-0.94, 0.43);
+    bodyShape.lineTo(-0.96, 0.72);
+    bodyShape.quadraticCurveTo(-0.92, 0.91, -0.7, 0.94);
+    bodyShape.lineTo(0.7, 0.94);
+    bodyShape.quadraticCurveTo(0.94, 0.9, 0.96, 0.7);
+    bodyShape.lineTo(0.91, 0.43);
+    bodyShape.lineTo(0.76, 0.34);
+    bodyShape.closePath();
+    const bodyGeometry = new THREE.ExtrudeGeometry(bodyShape, {
+      depth: 3.85, bevelEnabled: true, bevelSegments: 3,
+      steps: 1, bevelSize: 0.075, bevelThickness: 0.075, curveSegments: 8
+    });
+    bodyGeometry.translate(0, 0, -1.925);
+    addCarPart(bodyGeometry, carPaint, [0, 0, 0]);
+
+    // Bas de caisse et diffuseur arrière.
+    addCarPart(new THREE.BoxGeometry(1.78, 0.18, 2.85), carbon, [0, 0.39, -0.02]);
+    addCarPart(new THREE.BoxGeometry(1.72, 0.2, 0.48), darkMetal, [0, 0.39, -1.82]);
     for (const side of [-1, 1]) {
-      for (const z of [-1.12, 1.12]) {
-        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.2, 14), tireMat);
-        wheel.rotation.z = Math.PI / 2; wheel.position.set(side * 0.96, 0.42, z); wheel.castShadow = true; vehicle.add(wheel);
+      addCarPart(new THREE.BoxGeometry(0.1, 0.17, 2.6), carbon, [side * 0.91, 0.43, -0.05]);
+    }
+
+    // Habitacle profilé et vitrages avant/arrière.
+    const cabinShape = new THREE.Shape();
+    cabinShape.moveTo(-0.67, 0.02);
+    cabinShape.lineTo(-0.55, 0.48);
+    cabinShape.quadraticCurveTo(-0.48, 0.62, -0.28, 0.65);
+    cabinShape.lineTo(0.34, 0.65);
+    cabinShape.quadraticCurveTo(0.53, 0.6, 0.65, 0.38);
+    cabinShape.lineTo(0.7, 0.02);
+    cabinShape.closePath();
+    const cabinGeometry = new THREE.ExtrudeGeometry(cabinShape, {
+      depth: 1.78, bevelEnabled: true, bevelSegments: 3,
+      bevelSize: 0.035, bevelThickness: 0.035, curveSegments: 10
+    });
+    cabinGeometry.translate(0, 0, -0.93);
+    addCarPart(cabinGeometry, glass, [0, 0.88, -0.24]);
+    addCarPart(new THREE.BoxGeometry(1.18, 0.045, 1.42), carPaint, [0, 1.54, -0.22]);
+    // Montants et séparation du pare-brise.
+    for (const side of [-1, 1]) {
+      const pillar = addCarPart(new THREE.BoxGeometry(0.075, 0.66, 0.09), darkMetal, [side * 0.57, 1.27, 0.49]);
+      pillar.rotation.x = -0.18;
+      const mirror = addCarPart(new THREE.BoxGeometry(0.2, 0.12, 0.22), carPaint, [side * 0.91, 1.05, 0.48]);
+      mirror.rotation.y = side * 0.12;
+      addCarPart(new THREE.BoxGeometry(0.045, 0.035, 0.08), glass, [side * 1.0, 1.06, 0.48]);
+      // Poignées et prises d'air latérales.
+      addCarPart(new THREE.BoxGeometry(0.22, 0.045, 0.035), darkMetal, [side * 0.965, 0.86, -0.45]);
+      addCarPart(new THREE.BoxGeometry(0.1, 0.12, 0.035), carbon, [side * 0.97, 0.62, -1.05]);
+    }
+
+    // Optiques avant, signature lumineuse arrière, calandre et échappements.
+    for (const side of [-1, 1]) {
+      const headlight = addCarPart(new THREE.BoxGeometry(0.48, 0.13, 0.09), headLampMat, [side * 0.59, 0.76, 1.91]);
+      headlight.rotation.y = side * -0.08;
+      const tail = addCarPart(new THREE.BoxGeometry(0.55, 0.12, 0.08), tailLampMat, [side * 0.58, 0.75, -1.94]);
+      tail.rotation.y = side * 0.08;
+      addCarPart(new THREE.CylinderGeometry(0.105, 0.105, 0.12, 16), alloy, [side * 0.62, 0.43, -1.98]).rotation.x = Math.PI / 2;
+    }
+    addCarPart(new THREE.BoxGeometry(0.78, 0.2, 0.055), carbon, [0, 0.57, 1.94]);
+    addCarPart(new THREE.BoxGeometry(1.12, 0.1, 0.08), carbon, [0, 0.43, -1.98]);
+    // Lame avant et petit aileron arrière.
+    addCarPart(new THREE.BoxGeometry(1.92, 0.09, 0.3), carbon, [0, 0.34, 1.82]);
+    addCarPart(new THREE.BoxGeometry(1.48, 0.075, 0.28), carbon, [0, 1.22, -1.65]);
+    for (const side of [-1, 1]) {
+      addCarPart(new THREE.BoxGeometry(0.08, 0.28, 0.08), darkMetal, [side * 0.58, 1.08, -1.53]);
+    }
+
+    // Quatre roues détaillées avec pneus, flancs, jantes métalliques et moyeux.
+    const wheelGroups: THREE.Group[] = [];
+    const frontWheelGroups: THREE.Group[] = [];
+    for (const side of [-1, 1]) {
+      for (const z of [-1.22, 1.22]) {
+        const wheelGroup = new THREE.Group();
+        wheelGroup.position.set(side * 0.94, 0.43, z);
+        vehicle.add(wheelGroup);
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.23, 28, 1), rubber);
+        tire.rotation.z = Math.PI / 2;
+        tire.castShadow = true;
+        wheelGroup.add(tire);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.255, 0.255, 0.245, 24, 1), alloy);
+        rim.rotation.z = Math.PI / 2;
+        wheelGroup.add(rim);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.255, 16), darkMetal);
+        hub.rotation.z = Math.PI / 2;
+        wheelGroup.add(hub);
+        const outerRing = new THREE.Mesh(new THREE.TorusGeometry(0.245, 0.025, 8, 24), darkMetal);
+        outerRing.rotation.y = Math.PI / 2;
+        outerRing.position.x = side * 0.126;
+        wheelGroup.add(outerRing);
+        for (let spoke = 0; spoke < 5; spoke += 1) {
+          const angle = (spoke / 5) * Math.PI * 2;
+          const spokeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.22, 0.055), alloy);
+          spokeMesh.position.set(side * 0.132, Math.cos(angle) * 0.13, Math.sin(angle) * 0.13);
+          spokeMesh.rotation.x = angle;
+          wheelGroup.add(spokeMesh);
+        }
+        wheelGroups.push(wheelGroup);
+        if (z > 0) frontWheelGroups.push(wheelGroup);
       }
-      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.13, 0.06), headLampMat);
-      lamp.position.set(side * 0.58, 0.78, 1.82); vehicle.add(lamp);
+    }
+
+    // Plaques et détails de carrosserie : lignes de portes et prises d'air.
+    const doorLineMat = new THREE.LineBasicMaterial({ color: 0x172b43, transparent: true, opacity: 0.72 });
+    for (const side of [-1, 1]) {
+      const seamPoints = [
+        new THREE.Vector3(side * 0.974, 0.9, 0.15),
+        new THREE.Vector3(side * 0.974, 0.55, 0.12),
+        new THREE.Vector3(side * 0.974, 0.49, -0.92),
+        new THREE.Vector3(side * 0.82, 0.48, -1.18)
+      ];
+      const seam = new THREE.Line(new THREE.BufferGeometry().setFromPoints(seamPoints), doorLineMat);
+      vehicle.add(seam);
     }
     vehicle.position.set(3, 0, 3);
     scene.add(vehicle);
@@ -1589,7 +1711,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const clock = new THREE.Clock();
     let verticalVelocity = 0;
     let grounded = true;
-    let cameraYaw = 0;
+    let cameraYaw = Math.PI;
     let cameraPitch = 0;
     let cameraPointer: number | null = null;
     let previousPointerX = 0;
@@ -1712,6 +1834,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         vehicleSpeed = THREE.MathUtils.clamp(vehicleSpeed, -5, 19);
         vehicleSteer = THREE.MathUtils.damp(vehicleSteer, side, 7, delta);
         vehicle.rotation.y -= vehicleSteer * vehicleSpeed * delta * 0.045;
+        wheelGroups.forEach(wheel => { wheel.rotation.x -= vehicleSpeed * delta / 0.37; });
+        frontWheelGroups.forEach(wheel => { wheel.rotation.y = -vehicleSteer * 0.32; });
         const carForward = new THREE.Vector3(Math.sin(vehicle.rotation.y), 0, Math.cos(vehicle.rotation.y));
         const nextCar = vehicle.position.clone().addScaledVector(carForward, vehicleSpeed * delta);
         const carBlocked = buildingColliders.some(box => nextCar.x > box.minX - 1.1 && nextCar.x < box.maxX + 1.1 && nextCar.z > box.minZ - 1.8 && nextCar.z < box.maxZ + 1.8);
