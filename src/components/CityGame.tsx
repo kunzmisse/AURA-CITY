@@ -203,6 +203,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const jumpButton = document.getElementById('move-jump');
     const jumpTouch = () => { if (grounded) { verticalVelocity = 6.2; grounded = false; } };
     jumpButton?.addEventListener('pointerdown', jumpTouch);
+    const mapMarker = document.getElementById('aura-map-player') as HTMLDivElement | null;
     const clock = new THREE.Clock();
     let verticalVelocity = 0;
     let grounded = true;
@@ -266,6 +267,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
       player.position.x = THREE.MathUtils.clamp(player.position.x, -100, 100);
       player.position.z = THREE.MathUtils.clamp(player.position.z, -100, 100);
+      if (mapMarker) {
+        mapMarker.style.left = `${50 + player.position.x * 0.45}%`;
+        mapMarker.style.top = `${50 + player.position.z * 0.45}%`;
+      }
       if (room && performance.now() - lastNetworkUpdate > 50) {
         lastNetworkUpdate = performance.now();
         room.send('move', {
@@ -323,6 +328,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       <div><strong>AURA <span>RP</span></strong><small>VILLE LIBRE · PROTOTYPE</small></div>
       <button className="hud-exit" onClick={onExit}>QUITTER</button>
     </div>
+    <div className="game-minimap" aria-label="Mini-carte de la ville"><span className="map-label">AURA CITY</span><i className="map-road map-road-one"/><i className="map-road map-road-two"/><i className="map-road map-road-three"/><b id="aura-map-player" /></div>
     <div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD · MAJ courir · ESPACE sauter · Glisse pour tourner la caméra</span><small>{username} · {networkStatus}</small></div>
     <div className="touch-pad">
       <button id="move-forward" aria-label="Avancer">▲</button>
