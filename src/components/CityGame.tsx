@@ -38,11 +38,18 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     renderer.setClearColor(0x9bb7cc, 1);
     host.appendChild(renderer.domElement);
 
-    scene.add(new THREE.HemisphereLight(0xc9e2ff, 0x343b3c, 1.35));
-    const sun = new THREE.DirectionalLight(0xffedcf, 3.1);
-    sun.position.set(-25, 45, 20);
+    const skyNight = new THREE.Color(0x071226);
+    const skyDay = new THREE.Color(0x8fc5e8);
+    const fogNight = new THREE.Color(0x101d32);
+    const fogDay = new THREE.Color(0xa6c8d8);
+    const hemi = new THREE.HemisphereLight(0xc9e2ff, 0x343b3c, 0.5);
+    scene.add(hemi);
+    const sun = new THREE.DirectionalLight(0xffedcf, 0.35);
+    sun.position.set(-25, 12, 20);
     sun.castShadow = true;
     scene.add(sun);
+    const dayNightSky = new THREE.Color();
+    const dayNightFog = new THREE.Color();
 
     // Texture procédurale discrète du sol : grain minéral pour éviter l'aspect plastique.
     const groundCanvas = document.createElement('canvas');
@@ -1221,9 +1228,34 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     renderer.domElement.addEventListener('pointercancel', onCameraPointerUp);
     let frame = 0;
     let lastNetworkUpdate = 0;
+    // Départ de nuit : 20 min, puis 20 min de jour, en boucle.
+    // Le lever/coucher du soleil est progressif sur une minute autour de chaque changement.
+    let dayNightElapsed = 0;
     const animate = () => {
       frame = requestAnimationFrame(animate);
       const delta = Math.min(clock.getDelta(), 0.05);
+      dayNightElapsed += delta;
+      const cycleTime = dayNightElapsed % 2400;
+      let daylight = 0;
+      if (cycleTime >= 1140 && cycleTime < 1260) {
+        const transition = (cycleTime - 1140) / 120;
+        daylight = transition * transition * (3 - 2 * transition);
+      } else if (cycleTime >= 1260 && cycleTime < 2340) {
+        daylight = 1;
+      } else if (cycleTime >= 2340) {
+        const transition = (cycleTime - 2340) / 120;
+        daylight = 1 - transition * transition * (3 - 2 * transition);
+      }
+      scene.background = dayNightSky.lerpColors(skyNight, skyDay, daylight);
+      if (scene.fog instanceof THREE.Fog) scene.fog.color.copy(dayNightFog.lerpColors(fogNight, fogDay, daylight));
+      hemi.intensity = THREE.MathUtils.lerp(0.5, 1.55, daylight);
+      sun.intensity = THREE.MathUtils.lerp(0.35, 3.1, daylight);
+      sun.position.set(-25, THREE.MathUtils.lerp(12, 48, daylight), 20);
+      sun.color.setRGB(
+        THREE.MathUtils.lerp(0.55, 1, daylight),
+        THREE.MathUtils.lerp(0.68, 0.94, daylight),
+        THREE.MathUtils.lerp(1, 0.82, daylight)
+      );
       const forward = THREE.MathUtils.clamp((keys.w || keys.z || keys.arrowup || touch.forward ? 1 : 0) - (keys.s || keys.arrowdown || touch.back ? 1 : 0) + joystickY + tiltForward, -1, 1);
       const side = THREE.MathUtils.clamp((keys.d || keys.arrowright || touch.right ? 1 : 0) - (keys.a || keys.q || keys.arrowleft || touch.left ? 1 : 0) + joystickX + tiltSide, -1, 1);
       const direction = new THREE.Vector3(side, 0, forward);
