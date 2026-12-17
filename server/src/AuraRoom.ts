@@ -30,7 +30,7 @@ export class AuraRoom extends Room<WorldState> {
       global: { headers: { Authorization: `Bearer ${options.token}` } },
     });
     const { data: profile, error: profileError } = await userClient.from("profiles")
-      .select(`id, "nom d\utilisateur`).eq("id", data.user.id).maybeSingle();
+      .select(`id, "nom d'utilisateur"`).eq("id", data.user.id).maybeSingle();
     if (profileError) throw new Error("Impossible de lire le profil joueur : " + profileError.message);
     if (!profile) {
       throw new Error("Profil joueur introuvable dans Supabase pour ce compte. Vérifie que la ligne existe dans public.profiles.");
