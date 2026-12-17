@@ -59,10 +59,10 @@ export default function App() {
 
   const signOut = async () => { await supabase?.auth.signOut(); setPlaying(false); setProfile(null); };
 
-  if (playing) return <CityGame onExit={() => setPlaying(false)} accessToken={session?.access_token ?? ''} username={displayName} />;
-
   const isAdmin = profile?.role === 'admin';
   const displayName = profile?.username || session?.user?.email?.split('@')[0] || 'Visiteur';
+
+  if (playing) return <CityGame onExit={() => setPlaying(false)} accessToken={session?.access_token ?? ''} username={displayName} />;
 
   return <div className="app">
     <header className="top-nav">
