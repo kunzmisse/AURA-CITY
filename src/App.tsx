@@ -40,6 +40,8 @@ export default function App() {
   const [outfitColor, setOutfitColor] = useState('#168bff');
   const [hairStyle, setHairStyle] = useState('short');
   const [hairColor, setHairColor] = useState('#29202a');
+  const [pantsColor, setPantsColor] = useState('#26364d');
+  const [shoeColor, setShoeColor] = useState('#111827');
   const isAdmin = profile?.role === 'admin';
   const displayName = profile?.username || session?.user?.email?.split('@')[0] || 'Visiteur';
 
@@ -160,7 +162,7 @@ export default function App() {
         user_id: session.user.id,
         first_name: firstName.trim(),
         last_name: lastName.trim(),
-        appearance: { skinTone, outfitColor, hair: hairStyle, hairColor }
+        appearance: { skinTone, outfitColor, hair: hairStyle, hairColor, pantsColor, shoeColor }
       }).select('id, first_name, last_name, appearance, created_at').single();
       if (error) throw error;
       const created = data as Character;
@@ -329,6 +331,8 @@ export default function App() {
           <label>COIFFURE<select value={hairStyle} onChange={e=>setHairStyle(e.target.value)}><option value="short">Courte</option><option value="long">Longue</option><option value="curly">Bouclée</option><option value="shaved">Rasée</option></select></label>
           <label>COULEUR DES CHEVEUX<select value={hairColor} onChange={e=>setHairColor(e.target.value)}><option value="#29202a">Noir</option><option value="#70452f">Brun</option><option value="#c28a45">Blond</option><option value="#aeb6c4">Gris</option><option value="#b83245">Rouge</option></select></label>
           <label>COULEUR DE TENUE<select value={outfitColor} onChange={e=>setOutfitColor(e.target.value)}><option value="#168bff">Bleu AURA</option><option value="#222b3a">Noir</option><option value="#e7eaf0">Blanc</option><option value="#b83245">Rouge</option><option value="#25865a">Vert</option></select></label>
+          <label>COULEUR DU PANTALON<select value={pantsColor} onChange={e=>setPantsColor(e.target.value)}><option value="#26364d">Jean bleu</option><option value="#171b25">Noir</option><option value="#7b756b">Beige</option><option value="#405b45">Vert kaki</option></select></label>
+          <label>COULEUR DES CHAUSSURES<select value={shoeColor} onChange={e=>setShoeColor(e.target.value)}><option value="#111827">Noir</option><option value="#e7eaf0">Blanc</option><option value="#b83245">Rouge</option></select></label>
           <button className="btn-primary btn-large full" disabled={characterLoading}>{characterLoading ? 'ENREGISTREMENT…' : 'CRÉER ET ENTRER EN VILLE'} <ArrowRight/></button>
         </form>
       </div>
