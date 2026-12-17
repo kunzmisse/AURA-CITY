@@ -231,7 +231,7 @@ export default function App() {
           <h1>TA VIE.<br/><em>TES RÈGLES.</em></h1>
           <p>Entre dans AURA RP, façonne ton histoire et écris ta propre légende dans une ville qui ne dort jamais.</p>
           <div className="hero-buttons">
-            <button className="btn-primary btn-large" onClick={() => session ? setPlaying(true) : setShowAuth(true)}>ENTRER EN VILLE <ArrowRight size={18}/></button>
+            <button className="btn-primary btn-large" onClick={() => session ? openCharacterSelect() : setShowAuth(true)}>ENTRER EN VILLE <ArrowRight size={18}/></button>
             <a className="btn-outline btn-large" href="#univers">DÉCOUVRIR AURA</a>
           </div>
           <div className="hero-meta"><span><i/> MONDE OUVERT</span><span><i/> ROLEPLAY</span><span><i/> COMMUNAUTÉ</span></div>
