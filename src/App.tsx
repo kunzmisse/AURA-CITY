@@ -262,6 +262,7 @@ export default function App() {
               <button className="dashboard-primary" type="submit" disabled={busy}>{busy?'Chargement…':authMode==='login'?'SE CONNECTER':'CRÉER MON COMPTE'}</button>
               {message && <small className="auth-tile-message">{message}</small>}
             </form>
+            <div className="social-auth-buttons social-auth-compact"><button type="button" onClick={() => signInSocial('google')}>G Google</button><button type="button" onClick={() => signInSocial('facebook')}>f Facebook</button><button type="button" onClick={() => signInSocial('discord')}>◉ Discord</button></div>
             {session && <small className="tile-note">Connecté : {displayName}</small>}
           </article>
           <article className="showcase-tile showcase-character dashboard-character">
