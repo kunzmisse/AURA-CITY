@@ -51,6 +51,75 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     crossRoad.position.y = 0.02;
     scene.add(crossRoad);
 
+    // Trottoirs surélevés qui bordent les deux grands axes.
+    const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0x526174, roughness: 0.92 });
+    const curbMat = new THREE.MeshStandardMaterial({ color: 0x9aa9b9, roughness: 0.86 });
+    const addSidewalk = (width: number, length: number, x: number, z: number) => {
+      const pavement = new THREE.Mesh(new THREE.BoxGeometry(width, 0.22, length), sidewalkMat);
+      pavement.position.set(x, 0.11, z);
+      pavement.receiveShadow = true;
+      scene.add(pavement);
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(width, 0.16, length), curbMat);
+      curb.position.set(x, 0.19, z);
+      scene.add(curb);
+    };
+    addSidewalk(2.2, 210, -10.1, 0);
+    addSidewalk(2.2, 210, 10.1, 0);
+    addSidewalk(210, 1.8, 0, -8.0);
+    addSidewalk(210, 1.8, 0, 8.0);
+
+    // Éclairage urbain : lampadaires espacés le long des trottoirs.
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x26374a, metalness: 0.72, roughness: 0.34 });
+    const lampGlow = new THREE.MeshStandardMaterial({ color: 0xb7eaff, emissive: 0x3aaeff, emissiveIntensity: 1.5 });
+    for (let z = -90; z <= 90; z += 30) {
+      for (const side of [-1, 1]) {
+        const x = side * 11.2;
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 5.2, 8), poleMat);
+        pole.position.set(x, 2.6, z);
+        pole.castShadow = true;
+        scene.add(pole);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.09, 0.09), poleMat);
+        arm.position.set(x - side * 0.42, 5.12, z);
+        scene.add(arm);
+        const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, 0.3), lampGlow);
+        bulb.position.set(x - side * 0.82, 5.02, z);
+        scene.add(bulb);
+      }
+    }
+    // Passages piétons au carrefour central.
+    const crossingMat = new THREE.MeshBasicMaterial({ color: 0xd7e6f4 });
+    for (let i = -5; i <= 5; i++) {
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.035, 4.2), crossingMat);
+      stripe.position.set(i * 1.35, 0.075, -4.7);
+      scene.add(stripe);
+      const opposite = stripe.clone();
+      opposite.position.z = 4.7;
+      scene.add(opposite);
+    }
+    // Bancs et arbres pour donner une échelle humaine aux espaces publics.
+    const treeTrunkMat = new THREE.MeshStandardMaterial({ color: 0x60452f, roughness: 1 });
+    const foliageMat = new THREE.MeshStandardMaterial({ color: 0x1d765b, roughness: 1 });
+    const benchMat = new THREE.MeshStandardMaterial({ color: 0x34485d, roughness: 0.78 });
+    for (const z of [-55, -25, 25, 55]) {
+      for (const side of [-1, 1]) {
+        const x = side * 12.4;
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.7, 7), treeTrunkMat);
+        trunk.position.set(x, 0.85, z);
+        trunk.castShadow = true;
+        scene.add(trunk);
+        const crown = new THREE.Mesh(new THREE.SphereGeometry(1.05, 9, 7), foliageMat);
+        crown.position.set(x, 2.15, z);
+        crown.castShadow = true;
+        scene.add(crown);
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.14, 0.48), benchMat);
+        seat.position.set(x - side * 1.2, 0.58, z + 2.1);
+        scene.add(seat);
+        const legs = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.52, 0.12), poleMat);
+        legs.position.set(x - side * 1.2, 0.3, z + 2.1);
+        scene.add(legs);
+      }
+    }
+
     const lineMat = new THREE.MeshBasicMaterial({ color: 0x42caff });
     for (let z = -95; z <= 95; z += 12) {
       const dash = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.025, 5), lineMat);
