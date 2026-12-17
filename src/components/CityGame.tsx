@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Client } from 'colyseus.js';
 
@@ -6,6 +6,7 @@ type Props = { onExit: () => void; accessToken: string; username: string };
 
 export default function CityGame({ onExit, accessToken, username }: Props) {
   const mountRef = useRef<HTMLDivElement>(null);
+  const [networkStatus, setNetworkStatus] = useState('Connexion au monde...');
 
   useEffect(() => {
     const host = mountRef.current;
@@ -108,13 +109,12 @@ export default function CityGame({ onExit, accessToken, username }: Props) {
 
     const keys: Record<string, boolean> = {};
     let room: any = null;
-    let networkStatus = 'Connexion au monde...';
     const remotePlayers = new Map<string, THREE.Mesh>();
     const serverUrl = (import.meta.env.VITE_GAME_SERVER_URL as string | undefined) || 'ws://localhost:2567';
     const network = new Client(serverUrl);
     network.joinOrCreate('aura_city', { token: accessToken }).then((joined: any) => {
       room = joined;
-      networkStatus = 'Connecté à AURA City';
+      setNetworkStatus('Connecté à AURA City');
       joined.state.players.onAdd((remote: any, sessionId: string) => {
         if (sessionId === joined.sessionId) return;
         const mesh = new THREE.Mesh(
@@ -139,7 +139,7 @@ export default function CityGame({ onExit, accessToken, username }: Props) {
         }
       });
     }).catch((error: unknown) => {
-      networkStatus = 'Mode local — serveur multijoueur indisponible';
+      setNetworkStatus('Mode local — serveur multijoueur indisponible');
       console.error('AURA multiplayer connection failed', error);
     });
     const onKeyDown = (e: KeyboardEvent) => { keys[e.key.toLowerCase()] = true; };
