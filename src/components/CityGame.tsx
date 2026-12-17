@@ -10,6 +10,10 @@ type Props = { onExit: () => void; accessToken: string; username: string; appear
 export default function CityGame({ onExit, accessToken, username, appearance }: Props) {
   const mountRef = useRef<HTMLDivElement>(null);
   const [networkStatus, setNetworkStatus] = useState('Connexion au monde...');
+  const [mapOpen, setMapOpen] = useState(false);
+  const [mapZoom, setMapZoom] = useState(1);
+  const [mapLayers, setMapLayers] = useState({ services: true, transport: true, repere: true });
+  const [mapDestination, setMapDestination] = useState('Aucun lieu sélectionné');
 
   useEffect(() => {
     const host = mountRef.current;
@@ -1224,8 +1228,12 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       player.position.z = THREE.MathUtils.clamp(player.position.z, -100, 100);
       if (speedometer) speedometer.textContent = driving ? `${Math.round(Math.abs(vehicleSpeed) * 3.6)} KM/H` : 'À PIED';
       if (mapMarker) {
-        mapMarker.style.left = `${50 + player.position.x * 0.45}%`;
-        mapMarker.style.top = `${50 + player.position.z * 0.45}%`;
+        const mapX = 50 + player.position.x * 0.45;
+        const mapZ = 50 + player.position.z * 0.45;
+        mapMarker.style.left = `${mapX}%`;
+        mapMarker.style.top = `${mapZ}%`;
+        const largeMapMarker = document.getElementById('aura-map-player-large');
+        if (largeMapMarker) { largeMapMarker.style.left = `${mapX}%`; largeMapMarker.style.top = `${mapZ}%`; }
       }
       if (room && performance.now() - lastNetworkUpdate > 50) {
         lastNetworkUpdate = performance.now();
@@ -1328,7 +1336,25 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       <div className="garage-picker"><button id="aura-garage-previous" aria-label="Véhicule précédent">‹</button><span>MODÈLE <b id="aura-garage-index">01 / 04</b></span><button id="aura-garage-next" aria-label="Véhicule suivant">›</button></div>
       <button id="aura-garage-select" className="garage-confirm">SORTIR CE VÉHICULE</button>
     </div>
-    <div id="aura-speedometer" className="aura-speedometer">À PIED</div><div id="aura-fuel-status" className="aura-fuel-status">RÉSERVOIR · 100%</div><div className="game-minimap" aria-label="Mini-carte de la ville"><span className="map-label">AURA CITY</span><i className="map-road map-road-one"/><i className="map-road map-road-two"/><i className="map-road map-road-three"/><b id="aura-map-player" /></div>
+    <div id="aura-speedometer" className="aura-speedometer">À PIED</div><div id="aura-fuel-status" className="aura-fuel-status">RÉSERVOIR · 100%</div>
+    <button className="aura-map-open" onClick={() => setMapOpen(true)}><span>⌖</span> CARTE</button>
+    <div className="game-minimap" aria-label="Mini-carte de la ville"><span className="map-label">AURA CITY</span><i className="map-road map-road-one"/><i className="map-road map-road-two"/><i className="map-road map-road-three"/><b id="aura-map-player" /></div>
+    {mapOpen && <div className="aura-map-overlay">
+      <div className="aura-map-window">
+        <header className="aura-map-header"><div><small>NEBULA STUDIO / NAVIGATION</small><h2>CARTE D’AURA CITY</h2></div><button onClick={() => setMapOpen(false)} aria-label="Fermer la carte">✕</button></header>
+        <div className="aura-map-layout">
+          <div className="aura-map-canvas"><div className="aura-map-world" style={{transform: 'scale('+mapZoom+')'}}>
+            <div className="aura-map-water"/><div className="aura-map-roads aura-road-v1"/><div className="aura-map-roads aura-road-v2"/><div className="aura-map-roads aura-road-v3"/><div className="aura-map-roads aura-road-h1"/><div className="aura-map-roads aura-road-h2"/><div className="aura-map-roads aura-road-h3"/><div className="aura-map-roads aura-road-diag"/>
+            <div className="aura-map-district district-north">QUARTIER NORD</div><div className="aura-map-district district-centre">CENTRE-VILLE</div><div className="aura-map-district district-south">QUARTIER SUD</div>
+            {mapLayers.services && <><button className="aura-map-poi poi-townhall" style={{left:'36.95%',top:'64.4%'}} onClick={() => setMapDestination('Mairie · services municipaux')}>🏛️<span>Mairie</span></button><button className="aura-map-poi poi-fuel" style={{left:'66.2%',top:'37.4%'}} onClick={() => setMapDestination('Station-service · faire le plein')}>⛽<span>Station-service</span></button></>}
+            {mapLayers.transport && <button className="aura-map-poi poi-garage" style={{left:'51.4%',top:'51.4%'}} onClick={() => setMapDestination('Garage · véhicules')}>🚘<span>Garage</span></button>}
+            {mapLayers.repere && <button className="aura-map-poi poi-centre" style={{left:'50%',top:'50%'}} onClick={() => setMapDestination('Place centrale')}>📍<span>Place centrale</span></button>}
+            <b id="aura-map-player-large" className="aura-map-player-large" style={{left:'50%',top:'50%'}} title="Ta position">▲</b>
+          </div><div className="aura-map-zoom"><button onClick={() => setMapZoom(z => Math.min(1.8,z+0.15))}>+</button><button onClick={() => setMapZoom(z => Math.max(0.8,z-0.15))}>−</button><button onClick={() => setMapZoom(1)}>⟲</button></div></div>
+          <aside className="aura-map-legend"><b>LÉGENDE</b><label><input type="checkbox" checked={mapLayers.services} onChange={e=>setMapLayers(v=>({...v,services:e.target.checked}))}/> 🏛️ Services & lieux</label><label><input type="checkbox" checked={mapLayers.transport} onChange={e=>setMapLayers(v=>({...v,transport:e.target.checked}))}/> 🚘 Transport</label><label><input type="checkbox" checked={mapLayers.repere} onChange={e=>setMapLayers(v=>({...v,repere:e.target.checked}))}/> 📍 Repères</label><div className="aura-map-destination"><small>LIEU SÉLECTIONNÉ</small><strong>{mapDestination}</strong><span>Le marqueur ▲ indique ta position en temps réel.</span></div></aside>
+        </div><footer className="aura-map-footer"><span>CARTE DU MONDE JOUABLE · ZOOM + / −</span><button onClick={() => setMapOpen(false)}>RETOURNER EN VILLE</button></footer>
+      </div>
+    </div>}
     <div className="aura-chat-panel"><div className="aura-chat-head"><b>CHAT · AURA CITY</b><span>PROXIMITÉ VILLE</span></div><div id="aura-chat-log" className="aura-chat-log"><div className="aura-chat-line system"><b>AURA CITY</b><span>Bienvenue dans la ville. Respecte les règles RP.</span></div></div><div className="aura-chat-compose"><input id="aura-chat-input" maxLength={180} placeholder="Écrire un message..." aria-label="Message de chat"/><button id="aura-chat-send" type="button">ENVOYER</button></div></div><div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD · MAJ courir · ESPACE sauter · E entrer/sortir · F faire le plein · G mairie · Glisse pour tourner la caméra</span><small>{username} · {networkStatus}</small></div>
     <div className="touch-pad">
       <div id="aura-joystick" className="aura-joystick" aria-label="Joystick de déplacement"><span className="joystick-cross horizontal"/><span className="joystick-cross vertical"/><b id="aura-joystick-knob"/></div>
