@@ -189,12 +189,59 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         const rooftop = new THREE.Mesh(new THREE.BoxGeometry(width * 0.38, 0.65, depth * 0.34), buildingMats[1]);
         rooftop.position.set(bx - width * 0.18, height + 0.48, bz);
         scene.add(rooftop);
-        const sign = new THREE.Mesh(
-          new THREE.BoxGeometry(Math.min(width * 0.72, 3.2), 0.48, 0.12),
-          new THREE.MeshBasicMaterial({ color: 0x087bff })
+        // Rez-de-chaussée commercial : vitrines, porte, auvent et enseigne propres à chaque façade.
+        const shopPalette = [0x087bff, 0x00a98f, 0xd18a35, 0x9b59d0, 0x18a5bd];
+        const shopColor = shopPalette[(Math.abs(x * 7 + z * 3)) % shopPalette.length];
+        const shopGlass = new THREE.MeshStandardMaterial({
+          color: 0x183e58, emissive: 0x092a43, emissiveIntensity: 0.35,
+          metalness: 0.28, roughness: 0.22, transparent: true, opacity: 0.92
+        });
+        const storefront = new THREE.Mesh(
+          new THREE.BoxGeometry(Math.min(width * 0.7, 2.8), 1.25, 0.09), shopGlass
         );
-        sign.position.set(bx, 1.05, bz + depth / 2 + 0.09);
+        storefront.position.set(bx - width * 0.12, 1.05, bz + depth / 2 + 0.075);
+        scene.add(storefront);
+        const shopDoor = new THREE.Mesh(
+          new THREE.BoxGeometry(0.62, 1.8, 0.1),
+          new THREE.MeshStandardMaterial({ color: 0x172b3d, metalness: 0.5, roughness: 0.35 })
+        );
+        shopDoor.position.set(bx + width * 0.32, 0.92, bz + depth / 2 + 0.08);
+        scene.add(shopDoor);
+        const awning = new THREE.Mesh(
+          new THREE.BoxGeometry(Math.min(width * 0.82, 3.7), 0.16, 0.72),
+          new THREE.MeshStandardMaterial({ color: shopColor, roughness: 0.62 })
+        );
+        awning.position.set(bx, 2.02, bz + depth / 2 + 0.38);
+        scene.add(awning);
+        const sign = new THREE.Mesh(
+          new THREE.BoxGeometry(Math.min(width * 0.78, 3.5), 0.48, 0.14),
+          new THREE.MeshStandardMaterial({ color: shopColor, emissive: shopColor, emissiveIntensity: 0.28 })
+        );
+        sign.position.set(bx, 2.42, bz + depth / 2 + 0.09);
         scene.add(sign);
+        const signFrame = new THREE.Mesh(
+          new THREE.BoxGeometry(Math.min(width * 0.78, 3.65), 0.58, 0.08), frameMat
+        );
+        signFrame.position.set(bx, 2.42, bz + depth / 2 + 0.035);
+        scene.add(signFrame);
+        sign.position.z = bz + depth / 2 + 0.105;
+        // Quelques balcons donnent une silhouette résidentielle aux immeubles hauts.
+        if (height > 15 && Math.abs(z) > 15) {
+          for (let floor = 1; floor < Math.floor(height / 5); floor++) {
+            const balcony = new THREE.Mesh(
+              new THREE.BoxGeometry(width * 0.72, 0.12, 0.72),
+              frameMat
+            );
+            balcony.position.set(bx, floor * 4.8 + 1.1, bz + depth / 2 + 0.38);
+            scene.add(balcony);
+            const rail = new THREE.Mesh(
+              new THREE.BoxGeometry(width * 0.72, 0.42, 0.07),
+              poleMat
+            );
+            rail.position.set(bx, floor * 4.8 + 1.36, bz + depth / 2 + 0.7);
+            scene.add(rail);
+          }
+        }
       }
     }
 
