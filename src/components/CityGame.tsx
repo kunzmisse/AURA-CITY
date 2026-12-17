@@ -895,7 +895,6 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         arm.rotation.x = movingOnFoot ? Math.cos(phase) * gaitAmount * 0.78 : Math.sin(clock.elapsedTime * 2 + index) * 0.025;
         arm.rotation.z = movingOnFoot ? (index === 0 ? -1 : 1) * 0.06 : 0;
       });
-      player.position.y += movingOnFoot ? Math.abs(Math.sin(gait * 2)) * (sprinting ? 0.055 : 0.03) : 0;
 
       if (driving) {
         const throttle = fuelLevel > 0 ? forward : 0;
