@@ -545,15 +545,6 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
       return pending;
     };
-    // Skyline lointaine : tours et immeubles issus des mêmes vrais modèles GLB.
-    for (let i = 0; i < 24; i++) {
-      const side = i % 2 === 0 ? -1 : 1;
-      const x = side * (104 + (i % 3) * 4);
-      const z = -96 + Math.floor(i / 2) * 17;
-      const modelIndex = i % 2;
-      loadCityBuilding(architectureUrls[modelIndex], x, z, 10 + (i % 3) * 2, 28 + ((i * 7) % 20), 10 + (i % 2) * 2, (i % 4) * Math.PI / 2);
-    }
-
     const loadCityBuilding = (url: string, x: number, z: number, width: number, height: number, depth: number, rotationY = 0) => {
       getArchitecture(url).then(source => {
         const model = source.clone(true);
@@ -592,6 +583,15 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         scene.add(model);
       }).catch(error => console.warn('AURA CITY : modèle architectural indisponible', url, error));
     };
+
+    // Skyline lointaine : tours et immeubles issus des mêmes vrais modèles GLB.
+    for (let i = 0; i < 24; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const x = side * (104 + (i % 3) * 4);
+      const z = -96 + Math.floor(i / 2) * 17;
+      const modelIndex = i % 2;
+      loadCityBuilding(architectureUrls[modelIndex], x, z, 10 + (i % 3) * 2, 28 + ((i * 7) % 20), 10 + (i % 2) * 2, (i % 4) * Math.PI / 2);
+    }
 
     for (let x = -5; x <= 5; x++) {
       for (let z = -5; z <= 5; z++) {
