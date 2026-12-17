@@ -492,6 +492,79 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
     }
 
+
+    // Réseau de rues secondaires : relie les îlots d'immeubles au lieu d'un seul carrefour.
+    const neighborhoodRoadMat = new THREE.MeshStandardMaterial({ color: 0x202a34, roughness: 0.96 });
+    const neighborhoodSidewalkMat = new THREE.MeshStandardMaterial({ color: 0x9a9b91, roughness: 1 });
+    const neighborhoodLineMat = new THREE.MeshBasicMaterial({ color: 0xd8d6c9 });
+    const verticalStreetXs = [-71.5, -56.5, -41.5, -26.5, 26.5, 41.5, 56.5, 71.5];
+    const horizontalStreetZs = [-67.5, -52.5, -37.5, -22.5, -7.5, 7.5, 22.5, 37.5, 52.5, 67.5];
+    verticalStreetXs.forEach(x => {
+      const street = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 205), neighborhoodRoadMat);
+      street.rotation.x = -Math.PI / 2; street.position.set(x, 0.025, 0); scene.add(street);
+      for (const side of [-1, 1]) {
+        const walk = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.12, 205), neighborhoodSidewalkMat);
+        walk.position.set(x + side * 3.05, 0.07, 0); scene.add(walk);
+      }
+      for (let z = -96; z <= 96; z += 14) {
+        const dash = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 2.8), neighborhoodLineMat);
+        dash.position.set(x, 0.055, z); scene.add(dash);
+      }
+    });
+    horizontalStreetZs.forEach(z => {
+      const street = new THREE.Mesh(new THREE.PlaneGeometry(205, 5.2), neighborhoodRoadMat);
+      street.rotation.x = -Math.PI / 2; street.position.set(0, 0.028, z); scene.add(street);
+      for (const side of [-1, 1]) {
+        const walk = new THREE.Mesh(new THREE.BoxGeometry(205, 0.12, 0.9), neighborhoodSidewalkMat);
+        walk.position.set(0, 0.07, z + side * 3.05); scene.add(walk);
+      }
+    });
+
+    // Front de mer à l'ouest : plage, mer, promenade et petit ponton.
+    const seaMat = new THREE.MeshStandardMaterial({ color: 0x087d9a, roughness: 0.28, metalness: 0.08 });
+    const sandMat = new THREE.MeshStandardMaterial({ color: 0xd5c49a, roughness: 1 });
+    const promenadeMat = new THREE.MeshStandardMaterial({ color: 0x8b765d, roughness: 0.9 });
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(55, 230), seaMat);
+    sea.rotation.x = -Math.PI / 2; sea.position.set(-126, -0.12, 0); scene.add(sea);
+    const beach = new THREE.Mesh(new THREE.PlaneGeometry(15, 215), sandMat);
+    beach.rotation.x = -Math.PI / 2; beach.position.set(-94, 0.005, 0); scene.add(beach);
+    const promenade = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.18, 210), promenadeMat);
+    promenade.position.set(-86.2, 0.12, 0); scene.add(promenade);
+    const pier = new THREE.Mesh(new THREE.BoxGeometry(15, 0.38, 3.8), promenadeMat);
+    pier.position.set(-101, 0.24, 18); scene.add(pier);
+    for (let x = -107; x <= -95; x += 4) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 2.1, 7), civicDark);
+      post.position.set(x, -0.55, 18); scene.add(post);
+    }
+    const beachTreeMat = new THREE.MeshStandardMaterial({ color: 0x287a53, roughness: 1 });
+    for (const z of [-82, -58, -34, 42, 66, 90]) {
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 3.6, 8), palmTrunkMat);
+      trunk.position.set(-88.5, 1.8, z); scene.add(trunk);
+      const crown = new THREE.Mesh(new THREE.SphereGeometry(1.15, 9, 7), beachTreeMat);
+      crown.position.set(-88.5, 3.8, z); scene.add(crown);
+    }
+
+    // Grand parc paysager à l'est : pelouse, allées, arbres, bancs et bassin décoratif.
+    const parkGrassMat = new THREE.MeshStandardMaterial({ color: 0x39734b, roughness: 1 });
+    const parkPathMat = new THREE.MeshStandardMaterial({ color: 0xc4b99e, roughness: 1 });
+    const parkWaterMat = new THREE.MeshStandardMaterial({ color: 0x278da0, roughness: 0.24, metalness: 0.08 });
+    const park = new THREE.Mesh(new THREE.PlaneGeometry(19, 190), parkGrassMat);
+    park.rotation.x = -Math.PI / 2; park.position.set(94, 0.018, 0); scene.add(park);
+    const parkPath = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.08, 184), parkPathMat);
+    parkPath.position.set(94, 0.08, 0); scene.add(parkPath);
+    const pond = new THREE.Mesh(new THREE.CircleGeometry(5.5, 28), parkWaterMat);
+    pond.rotation.x = -Math.PI / 2; pond.position.set(94, 0.07, -38); scene.add(pond);
+    for (let z = -82; z <= 82; z += 20) {
+      for (const x of [88, 100]) {
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 2.7, 8), treeTrunkMat);
+        trunk.position.set(x, 1.35, z); trunk.castShadow = true; scene.add(trunk);
+        const crown = new THREE.Mesh(new THREE.SphereGeometry(1.45, 10, 8), foliageMat);
+        crown.position.set(x, 3.25, z); crown.castShadow = true; scene.add(crown);
+      }
+      const bench = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.16, 0.48), benchMat);
+      bench.position.set(94, 0.62, z + 7); scene.add(bench);
+    }
+
     const player = new THREE.Group();
     // Avatar humain stylisé : proportions plus naturelles, vêtements séparés et détails du visage.
     const skinColor = typeof appearance?.skinTone === 'string' ? appearance.skinTone : '#c88962';
