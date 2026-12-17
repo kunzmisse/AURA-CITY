@@ -1166,7 +1166,6 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           try { localVoiceStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }); }
           catch { setVoiceLabel('Autorise le micro'); return; }
           voicePeers.forEach(peer => { const sender = peer.getSenders().find(item => item.track?.kind === 'audio') || peer.getTransceivers().find(item => item.receiver.track.kind === 'audio')?.sender; if (sender) localVoiceStream!.getAudioTracks().forEach(track => { void sender.replaceTrack(track); }); });
-          joined.state.players.forEach((_remote: any, sessionId: string) => { if (sessionId !== joined.sessionId && joined.sessionId.localeCompare(sessionId) < 0) void offerPeer(sessionId).catch(error => console.warn('AURA voice offer failed', error)); });
         }
         localVoiceStream.getAudioTracks().forEach(track => { track.enabled = true; });
         voicePeers.forEach((peer, remoteId) => { if (joined.sessionId.localeCompare(remoteId) > 0 && peer.signalingState === 'stable') void sendOffer(remoteId).catch(error => console.warn('AURA voice renegotiation failed', error)); });
