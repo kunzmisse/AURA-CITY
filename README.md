@@ -52,7 +52,7 @@ Le fichier `render.yaml` contient déjà les paramètres de build et la règle S
 
 ## Limites du prototype
 
-La ville actuelle est une scène 3D locale de démonstration. Les joueurs ne partagent pas encore la même session, les véhicules conduisibles, les métiers, l'inventaire persistant, les animations avancées et les systèmes de modération complets restent à développer. Un serveur multijoueur autoritaire dédié sera nécessaire pour synchroniser les joueurs en temps réel ; Supabase/Postgres ne doit pas servir à synchroniser chaque image ou déplacement.
+La ville actuelle est une scène 3D locale de démonstration. Les joueurs ne partagent pas encore la même session, les véhicules conduisibles, les missions et rémunérations de métiers, l'inventaire persistant, les animations avancées et les systèmes de modération complets restent à développer. Un serveur multijoueur autoritaire dédié sera nécessaire pour synchroniser les joueurs en temps réel ; Supabase/Postgres ne doit pas servir à synchroniser chaque image ou déplacement.
 
 ## Signature
 
@@ -69,7 +69,8 @@ Dans le tableau de bord Supabase, ouvre **SQL Editor > New query**.
 2. Crée une deuxième requête SQL.
 3. Copie-colle tout le fichier `supabase/migrations/202612170001_aura_rp_core.sql` et clique **Run**.
 
-Ces scripts créent les profils, les personnages et les signalements. Les rôles, l'argent et les données sensibles sont protégés contre les modifications directes par un joueur connecté.
+Ces scripts créent les profils, les personnages, les signalements et les affectations de métiers persistantes. Les rôles, l'argent et les données sensibles sont protégés contre les modifications directes par un joueur connecté.
+4. Crée une troisième requête SQL et exécute le fichier `supabase/migrations/202612170003_aura_jobs.sql`. Il crée l'historique des métiers et les fonctions sécurisées d'affectation.
 
 Après avoir créé ton compte fondateur et confirmé l'adresse e-mail, ouvre SQL Editor et exécute cette requête en remplaçant l'adresse par celle du compte que tu viens réellement de vérifier :
 
