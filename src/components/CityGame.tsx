@@ -449,6 +449,20 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     let driving = false;
     let vehicleSpeed = 0;
     let vehicleSteer = 0;
+    let fuelLevel = 100;
+    const fuelStatus = document.getElementById('aura-fuel-status');
+    const refuelButton = document.getElementById('aura-refuel-toggle');
+    const stationPosition = new THREE.Vector3(27, 0, -23);
+    const refuelVehicle = () => {
+      const atStation = vehicle.position.distanceTo(stationPosition) < 8;
+      if (!driving || !atStation || Math.abs(vehicleSpeed) > 0.8) {
+        if (fuelStatus) fuelStatus.textContent = atStation ? 'Arrête le véhicule pour faire le plein' : 'Approche-toi de la station-service';
+        return;
+      }
+      fuelLevel = 100;
+      if (fuelStatus) fuelStatus.textContent = 'RÉSERVOIR · 100%';
+    };
+    refuelButton?.addEventListener('click', refuelVehicle);
     const vehicleCatalog = [
       { name: 'NEBULA SPORT', type: 'Coupé sportive', color: 0x087bff, scale: [1, 1, 1], description: 'Agile et rapide · équilibre sport' },
       { name: 'AURA SEDAN', type: 'Berline', color: 0x8c9aaa, scale: [1.04, 1, 1.08], description: 'Confort et stabilité · conduite souple' },
@@ -508,6 +522,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const onKeyDown = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
       if (key === 'e') toggleVehicle();
+      if (key === 'f') refuelVehicle();
       if (key === ' ' || key.startsWith('arrow')) e.preventDefault();
       keys[key] = true;
     };
@@ -695,8 +710,15 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       const direction = new THREE.Vector3(side, 0, forward);
       const sprinting = keys.shift || touch.sprint;
       if (driving) {
-        const throttle = forward;
+        const throttle = fuelLevel > 0 ? forward : 0;
         vehicleSpeed += throttle * delta * 10;
+        fuelLevel = Math.max(0, fuelLevel - Math.abs(vehicleSpeed) * delta * 0.012);
+        if (fuelStatus) fuelStatus.textContent = `RÉSERVOIR · ${Math.round(fuelLevel)}%`; 
+        const nearStation = vehicle.position.distanceTo(stationPosition) < 8;
+        if (refuelButton) {
+          refuelButton.textContent = nearStation ? '⛽ Faire le plein' : '⛽ Essence';
+          refuelButton.classList.toggle('is-available', nearStation && Math.abs(vehicleSpeed) <= 0.8);
+        }
         vehicleSpeed *= Math.pow(throttle === 0 ? 0.91 : 0.985, delta * 60);
         vehicleSpeed = THREE.MathUtils.clamp(vehicleSpeed, -5, 19);
         vehicleSteer = THREE.MathUtils.damp(vehicleSteer, side, 7, delta);
@@ -780,6 +802,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       cleanTouch.forEach(fn => fn?.());
       jumpButton?.removeEventListener('pointerdown', jumpTouch);
       vehicleButton?.removeEventListener('click', toggleVehicle);
+      refuelButton?.removeEventListener('click', refuelVehicle);
       garageToggle?.removeEventListener('click', toggleGarage);
       garageClose?.removeEventListener('click', closeGarage);
       garagePrevious?.removeEventListener('click', previousVehicle);
@@ -813,11 +836,11 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       <div className="garage-picker"><button id="aura-garage-previous" aria-label="Véhicule précédent">‹</button><span>MODÈLE <b id="aura-garage-index">01 / 04</b></span><button id="aura-garage-next" aria-label="Véhicule suivant">›</button></div>
       <button id="aura-garage-select" className="garage-confirm">SORTIR CE VÉHICULE</button>
     </div>
-    <div id="aura-speedometer" className="aura-speedometer">À PIED</div><div className="game-minimap" aria-label="Mini-carte de la ville"><span className="map-label">AURA CITY</span><i className="map-road map-road-one"/><i className="map-road map-road-two"/><i className="map-road map-road-three"/><b id="aura-map-player" /></div>
-    <div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD · MAJ courir · ESPACE sauter · E entrer/sortir du véhicule · Glisse pour tourner la caméra</span><small>{username} · {networkStatus}</small></div>
+    <div id="aura-speedometer" className="aura-speedometer">À PIED</div><div id="aura-fuel-status" className="aura-fuel-status">RÉSERVOIR · 100%</div><div className="game-minimap" aria-label="Mini-carte de la ville"><span className="map-label">AURA CITY</span><i className="map-road map-road-one"/><i className="map-road map-road-two"/><i className="map-road map-road-three"/><b id="aura-map-player" /></div>
+    <div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD · MAJ courir · ESPACE sauter · E entrer/sortir · F faire le plein à la station · Glisse pour tourner la caméra</span><small>{username} · {networkStatus}</small></div>
     <div className="touch-pad">
       <div id="aura-joystick" className="aura-joystick" aria-label="Joystick de déplacement"><span className="joystick-cross horizontal"/><span className="joystick-cross vertical"/><b id="aura-joystick-knob"/></div>
-      <div className="touch-actions"><button id="move-sprint" aria-label="Courir">🏃</button><button id="move-jump" aria-label="Sauter">⬆</button><button id="aura-vehicle-toggle" aria-label="Entrer ou sortir du véhicule">🚗 Entrer</button><button id="aura-tilt-toggle" aria-label="Activer le contrôle par inclinaison">📱 Incliner</button></div>
+      <div className="touch-actions"><button id="move-sprint" aria-label="Courir">🏃</button><button id="move-jump" aria-label="Sauter">⬆</button><button id="aura-vehicle-toggle" aria-label="Entrer ou sortir du véhicule">🚗 Entrer</button><button id="aura-refuel-toggle" aria-label="Faire le plein">⛽ Essence</button><button id="aura-tilt-toggle" aria-label="Activer le contrôle par inclinaison">📱 Incliner</button></div>
     </div>
     <div ref={mountRef} className="three-host" />
   </div>;
