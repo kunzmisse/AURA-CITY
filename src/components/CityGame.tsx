@@ -545,7 +545,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
       return pending;
     };
-    const loadCityBuilding = (url: string, x: number, z: number, width: number, height: number, depth: number, rotationY = 0) => {
+    function loadCityBuilding(url: string, x: number, z: number, width: number, height: number, depth: number, rotationY = 0) {
       getArchitecture(url).then(source => {
         const model = source.clone(true);
         model.rotation.y = rotationY;
@@ -582,7 +582,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         });
         scene.add(model);
       }).catch(error => console.warn('AURA CITY : modèle architectural indisponible', url, error));
-    };
+    }
 
     // Skyline lointaine : tours et immeubles issus des mêmes vrais modèles GLB.
     for (let i = 0; i < 24; i++) {
