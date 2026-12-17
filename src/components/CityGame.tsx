@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Client } from 'colyseus.js';
 import { supabase } from '../lib/supabase';
 
@@ -601,6 +602,54 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     }
     player.position.set(0, 0, 0);
     scene.add(player);
+
+    // Modèle humain réaliste CC0 (GLB texturé). Le groupe joueur reste la racine
+    // afin de conserver les déplacements, la caméra et la synchronisation réseau.
+    const humanModelLoader = new GLTFLoader();
+    let realisticHumanReady = false;
+    humanModelLoader.load(
+      'https://cdn.mint.gg/owned-artifacts/66a66d41a30b6a5bd779dc4ee29fdd227531e837ae01ad8a8e3ba9b9f8fb3c6b',
+      (gltf) => {
+        const humanModel = gltf.scene;
+        const bounds = new THREE.Box3().setFromObject(humanModel);
+        const height = Math.max(0.01, bounds.max.y - bounds.min.y);
+        humanModel.scale.setScalar(1.82 / height);
+        const scaledBounds = new THREE.Box3().setFromObject(humanModel);
+        humanModel.position.y -= scaledBounds.min.y;
+        humanModel.traverse((object) => {
+          if (object instanceof THREE.Mesh) {
+            object.castShadow = true;
+            object.receiveShadow = true;
+          }
+        });
+
+        // On garde les anciens éléments comme solution de secours, mais on les masque
+        // lorsque le modèle détaillé est chargé.
+        player.children.forEach((child) => { child.visible = false; });
+        const localHuman = humanModel.clone(true);
+        localHuman.name = 'aura-realistic-human';
+        player.add(localHuman);
+        realisticHumanReady = true;
+
+        // Les joueurs déjà connectés reçoivent aussi le vrai modèle.
+        remotePlayers.forEach((remoteAvatar) => {
+          const nameTags = remoteAvatar.children.filter((child) => child instanceof THREE.Sprite);
+          remoteAvatar.children.slice().forEach((child) => {
+            if (!(child instanceof THREE.Sprite)) {
+              remoteAvatar.remove(child);
+            }
+          });
+          const remoteHuman = humanModel.clone(true);
+          remoteHuman.name = 'aura-realistic-human';
+          remoteAvatar.add(remoteHuman);
+          nameTags.forEach((tag) => { tag.position.y = 2.65; });
+        });
+      },
+      undefined,
+      (error) => {
+        console.warn('Modèle humain réaliste indisponible, avatar de secours conservé.', error);
+      }
+    );
 
     // Premier véhicule conduisible : modèle procédural léger, sans asset externe.
     const vehicle = new THREE.Group();
