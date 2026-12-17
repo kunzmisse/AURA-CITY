@@ -375,26 +375,26 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
 
     const buildingColliders: Array<{ minX: number; maxX: number; minZ: number; maxZ: number }> = [];
     // Matériaux partagés entre les bâtiments : évite de recréer des centaines d'objets GPU.
-    const buildingMats = [0xb9b4a8, 0x8e9ba2, 0xc6b59b, 0x9b7664, 0x687d87, 0xd0c8b7].map(
+    const buildingMats = [0xc9b99f, 0xb9b4a8, 0xd0c8b7, 0xa97961, 0x85866f, 0x9b8b78, 0xe0d5c2].map(
       color => new THREE.MeshStandardMaterial({ color, roughness: 0.88, metalness: 0.04 })
     );
-    const facadeTrimMat = new THREE.MeshStandardMaterial({ color: 0xe0d8c8, roughness: 0.9 });
-    const brickMat = new THREE.MeshStandardMaterial({ color: 0x985e49, roughness: 1 });
-    const balconyGlassMat = new THREE.MeshStandardMaterial({ color: 0x8db8c1, roughness: 0.22, metalness: 0.25, transparent: true, opacity: 0.72 });
+    const facadeTrimMat = new THREE.MeshStandardMaterial({ color: 0xe8dfce, roughness: 0.92 });
+    const brickMat = new THREE.MeshStandardMaterial({ color: 0xa65f43, roughness: 1 });
+    const balconyGlassMat = new THREE.MeshStandardMaterial({ color: 0xa6b7b2, roughness: 0.28, metalness: 0.12, transparent: true, opacity: 0.58 });
     const acUnitMat = new THREE.MeshStandardMaterial({ color: 0x68747a, roughness: 0.75, metalness: 0.25 });
     const windowMat = new THREE.MeshStandardMaterial({
-      color: 0x9aaba9, emissive: 0x171d1a, emissiveIntensity: 0.06,
-      metalness: 0.12, roughness: 0.42
+      color: 0x858f8b, emissive: 0x211d16, emissiveIntensity: 0.09,
+      metalness: 0.08, roughness: 0.48
     });
-    const frameMat = new THREE.MeshStandardMaterial({ color: 0x101c2c, metalness: 0.45, roughness: 0.5 });
-    const shopPalette = [0xa6533b, 0x657b52, 0xc18a45, 0x76645b, 0x547b78];
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x353a38, metalness: 0.28, roughness: 0.62 });
+    const shopPalette = [0xa6533b, 0x718052, 0xc18a45, 0x76645b, 0x9b6b53, 0x8a8270];
     const shopAwningMats = shopPalette.map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.62 }));
     const shopSignMats = shopPalette.map(color => new THREE.MeshStandardMaterial({
       color, emissive: color, emissiveIntensity: 0.28
     }));
     const shopGlass = new THREE.MeshStandardMaterial({
-      color: 0x536b6b, emissive: 0x080d0c, emissiveIntensity: 0.04,
-      metalness: 0.12, roughness: 0.3, transparent: true, opacity: 0.88
+      color: 0x9aa49d, emissive: 0x171a16, emissiveIntensity: 0.04,
+      metalness: 0.06, roughness: 0.38, transparent: true, opacity: 0.82
     });
     const shopDoorMat = new THREE.MeshStandardMaterial({ color: 0x172b3d, metalness: 0.5, roughness: 0.35 });
     for (let x = -5; x <= 5; x++) {
