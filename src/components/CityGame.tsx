@@ -1128,7 +1128,6 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         voicePeers.set(remoteId, peer);
         const audioTransceiver = peer.addTransceiver('audio', { direction: 'sendrecv' });
         if (localVoiceStream) localVoiceStream.getAudioTracks().forEach(track => { void audioTransceiver.sender.replaceTrack(track); });
-        peer.onnegotiationneeded = async () => { try { if (peer.signalingState !== 'stable') return; const offer = await peer.createOffer(); await peer.setLocalDescription(offer); sendSignal(remoteId, { description: peer.localDescription }); } catch (error) { console.warn('AURA voice negotiation failed', error); } };
         peer.onicecandidate = event => { if (event.candidate) sendSignal(remoteId, { candidate: event.candidate }); };
         peer.ontrack = event => {
           let audio = voiceAudio.get(remoteId);
@@ -1138,6 +1137,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         peer.onconnectionstatechange = () => { if (peer.connectionState === 'failed' || peer.connectionState === 'closed') closeVoicePeer(remoteId); };
         return peer;
       };
+      const sendOffer = async (remoteId: string) => { const peer = createPeer(remoteId); if (peer.signalingState !== 'stable') return; const offer = await peer.createOffer(); await peer.setLocalDescription(offer); sendSignal(remoteId, { description: peer.localDescription }); };
       const onVoiceSignal = async (message: any) => {
         const remoteId = typeof message?.from === 'string' ? message.from : ''; const signal = message?.signal;
         if (!remoteId || !signal || typeof signal !== 'object') return;
@@ -1156,7 +1156,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           if (sessionId === joined.sessionId) return;
           const dx = Number(remote.x) - player.position.x; const dz = Number(remote.z) - player.position.z;
           if (dx * dx + dz * dz > 100) { if (voicePeers.has(sessionId)) closeVoicePeer(sessionId, true); return; }
-          if (joined.sessionId.localeCompare(sessionId) < 0 && !voicePeers.has(sessionId)) createPeer(sessionId);
+          if (joined.sessionId.localeCompare(sessionId) < 0 && !voicePeers.has(sessionId)) void sendOffer(sessionId).catch(error => console.warn('AURA voice offer failed', error));
         });
       };
       const startTalking = async (event: Event) => {
@@ -1166,10 +1166,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           try { localVoiceStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }); }
           catch { setVoiceLabel('Autorise le micro'); return; }
           voicePeers.forEach(peer => { const sender = peer.getSenders().find(item => item.track?.kind === 'audio') || peer.getTransceivers().find(item => item.receiver.track.kind === 'audio')?.sender; if (sender) localVoiceStream!.getAudioTracks().forEach(track => { void sender.replaceTrack(track); }); });
-          joined.state.players.forEach((_remote: any, sessionId: string) => { if (sessionId !== joined.sessionId && !voicePeers.has(sessionId)) createPeer(sessionId); });
           joined.state.players.forEach((_remote: any, sessionId: string) => { if (sessionId !== joined.sessionId && joined.sessionId.localeCompare(sessionId) < 0) void offerPeer(sessionId).catch(error => console.warn('AURA voice offer failed', error)); });
         }
         localVoiceStream.getAudioTracks().forEach(track => { track.enabled = true; });
+        voicePeers.forEach((peer, remoteId) => { if (joined.sessionId.localeCompare(remoteId) > 0 && peer.signalingState === 'stable') void sendOffer(remoteId).catch(error => console.warn('AURA voice renegotiation failed', error)); });
         setVoiceLabel('🎙 VOUS PARLEZ · RELÂCHER POUR COUPER', true); syncVoicePeers();
       };
       const stopTalking = () => { localVoiceStream?.getAudioTracks().forEach(track => { track.enabled = false; }); setVoiceLabel('🎙 MAINTENIR POUR PARLER'); };
