@@ -232,31 +232,38 @@ export default function App() {
     </header>
 
     <main>
-      <section className="hero" id="home">
-        <div className="hero-overlay"/>
-        <div className="hero-content">
-          <div className="eyebrow"><span className="live-dot"/> UN MONDE. MILLE HISTOIRES.</div>
-          <h1>TA VIE.<br/><em>TES RÈGLES.</em></h1>
-          <p>Entre dans AURA RP, façonne ton histoire et écris ta propre légende dans une ville qui ne dort jamais.</p>
-          <div className="hero-buttons">
-            <button className="btn-primary btn-large" onClick={() => session ? openCharacterSelect() : setShowAuth(true)}>ENTRER EN VILLE <ArrowRight size={18}/></button>
-            <a className="btn-outline btn-large" href="#univers">DÉCOUVRIR AURA</a>
-          </div>
-          <div className="hero-meta"><span><i/> MONDE OUVERT</span><span><i/> ROLEPLAY</span><span><i/> COMMUNAUTÉ</span></div>
+      <section className="aura-showcase aura-dashboard" id="home" aria-label="Accueil AURA RP">
+        <div className="dashboard-brand">
+          <div className="dashboard-logo"><span>AURA RP</span><small>BY NEBULA STUDIO</small></div>
+          <p>JOUE · ROLEPLAY · ÉVOLUE</p>
         </div>
-        <div className="hero-side">AURA CITY <span>·</span> 001</div>
-        <div className="hero-bottom"><span>BY NEBULA STUDIO</span><span>EXPLORE · ROLEPLAY · REPEAT</span></div>
-      </section>
-
-      <section className="aura-showcase" aria-label="Aperçu des fonctionnalités AURA RP">
-        <div className="showcase-heading"><span className="section-kicker">NEBULA STUDIO / AURA CITY</span><h2>TON MONDE.<br/><em>TES HISTOIRES.</em></h2><p>Un aperçu des univers et des systèmes qui composent AURA RP.</p></div>
-        <div className="showcase-grid">
-          <article className="showcase-tile showcase-world"><div className="showcase-image"/><div className="showcase-topline"><span className="showcase-live"><i/> MONDE 3D</span><span>01 / EXPLORATION</span></div><div className="showcase-copy"><b>EXPLORE AURA CITY</b><small>Découvre les quartiers, rencontre les joueurs et trace ta route.</small><button onClick={() => session ? openCharacterSelect() : setShowAuth(true)}>ENTRER EN VILLE <ArrowRight size={14}/></button></div></article>
-          <article className="showcase-tile showcase-character"><div className="showcase-topline"><span>02 / IDENTITÉ</span><span className="showcase-tag">PERSONNALISATION</span></div><div className="character-silhouette"><div className="avatar-head"/><div className="avatar-body"/><div className="avatar-legs"/></div><div className="showcase-copy"><b>CRÉE TON PERSONNAGE</b><small>Choisis ton apparence, ta coiffure et ton style vestimentaire.</small><button onClick={() => session ? openCharacterSelect() : setShowAuth(true)}>PERSONNALISER <ArrowRight size={14}/></button></div></article>
-          <article className="showcase-tile showcase-admin"><div className="showcase-topline"><span>03 / NEBULA STUDIO</span><Shield size={15}/></div><b className="tile-title">CONSOLE ADMIN</b><div className="mini-metrics"><div><small>JOUEURS</small><strong>{adminOverview?.players_total ?? '—'}</strong></div><div><small>REPORTS</small><strong>{adminOverview?.reports_open ?? '—'}</strong></div><div><small>BANS</small><strong>{adminOverview?.bans_total ?? '—'}</strong></div></div><small className="tile-note">{isAdmin ? 'Accès staff disponible dans la console.' : 'Outils réservés au personnel autorisé.'}</small>{isAdmin && <a href="#admin">OUVRIR LA CONSOLE <ArrowRight size={13}/></a>}</article>
-          <article className="showcase-tile showcase-driving"><div className="showcase-image"/><div className="showcase-topline"><span>04 / MOBILITÉ</span><span>GARAGE</span></div><div className="showcase-copy"><b>PRENDS LE VOLANT</b><small>Monte à bord, explore la ville et découvre le garage.</small><span className="showcase-status">SYSTÈME EN PROTOTYPE</span></div></article>
-          <article className="showcase-tile showcase-jobs"><div className="showcase-topline"><span>05 / CARRIÈRES</span><BriefcaseBusiness size={15}/></div><b className="tile-title">CHOISIS TA VOIE</b><div className="job-preview"><span>🚓 <b>Police</b><small>Protéger la ville</small></span><span>🚑 <b>Médical</b><small>Soigner les citoyens</small></span><span>📦 <b>Livraison</b><small>Livrer des colis</small></span><span>🚕 <b>Taxi</b><small>Transporter des clients</small></span></div><small className="tile-note">Métiers et missions en cours d'intégration.</small></article>
-          <article className="showcase-tile showcase-social"><div className="showcase-topline"><span>06 / COMMUNAUTÉ</span><MessageSquareWarning size={15}/></div><div className="phone-preview"><div className="phone-speaker"/><b>AURA PHONE</b><div className="phone-apps"><span>👥<small>Amis</small></span><span>💬<small>Chat</small></span><span>📍<small>GPS</small></span><span>🎒<small>Sac</small></span><span>⚙️<small>Options</small></span><span>📞<small>Appels</small></span></div></div><div className="showcase-copy"><b>UNE VILLE VIVANTE</b><small>Les outils sociaux et l'inventaire évolueront avec le multijoueur.</small></div></article>
+        <div className="showcase-grid dashboard-grid">
+          <article className="showcase-tile showcase-login">
+            <div className="showcase-topline"><span>01 / ACCÈS AU SERVEUR</span><span className="showcase-tag">AURA CITY</span></div>
+            <b className="tile-title">CONNEXION</b>
+            <div className="auth-tile-tabs"><button type="button" className={authMode==='login'?'active':''} onClick={()=>setAuthMode('login')}>Connexion</button><button type="button" className={authMode==='signup'?'active':''} onClick={()=>setAuthMode('signup')}>Inscription</button></div>
+            <form className="auth-tile-form" onSubmit={submitAuth}>
+              {authMode==='signup' && <input value={username} onChange={e=>setUsername(e.target.value)} placeholder="Nom de joueur" aria-label="Nom de joueur" maxLength={24}/>}
+              <input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="Adresse e-mail" aria-label="Adresse e-mail" required/>
+              <input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Mot de passe" aria-label="Mot de passe" minLength={6} required/>
+              <button className="dashboard-primary" type="submit" disabled={busy}>{busy?'Chargement…':authMode==='login'?'SE CONNECTER':'CRÉER MON COMPTE'}</button>
+              {message && <small className="auth-tile-message">{message}</small>}
+            </form>
+            {session && <small className="tile-note">Connecté : {displayName}</small>}
+          </article>
+          <article className="showcase-tile showcase-character dashboard-character">
+            <div className="showcase-topline"><span>02 / IDENTITÉ</span><span className="showcase-tag">PERSONNALISATION</span></div>
+            <div className="character-silhouette"><div className="avatar-head"/><div className="avatar-body"/><div className="avatar-legs"/></div>
+            <div className="showcase-copy"><b>CRÉATION DE PERSONNAGE</b><small>Prénom, nom, sexe, âge, peau, coiffure et vêtements.</small><button onClick={()=>session?openCharacterSelect():setShowAuth(true)}>PERSONNALISER <ArrowRight size={14}/></button></div>
+          </article>
+          <article className="showcase-tile showcase-world dashboard-world"><div className="showcase-image"/><div className="showcase-topline"><span className="showcase-live"><i/> 03 / MONDE 3D</span><span>EXPLORATION</span></div><div className="showcase-copy"><b>ENTRE DANS AURA CITY</b><small>Explore la ville et rencontre les autres joueurs.</small><button onClick={()=>session?openCharacterSelect():setShowAuth(true)}>JOUER MAINTENANT <ArrowRight size={14}/></button></div></article>
+          <article className="showcase-tile showcase-driving"><div className="showcase-image"/><div className="showcase-topline"><span>04 / VÉHICULES</span><span>GARAGE</span></div><div className="showcase-copy"><b>VÉHICULES & CONDUITE</b><small>Garage, sélection et conduite en ville.</small><span className="showcase-status">PROTOYPE JOUABLE · À AMÉLIORER</span></div></article>
+          <article className="showcase-tile showcase-admin"><div className="showcase-topline"><span>05 / NEBULA STUDIO</span><Shield size={15}/></div><b className="tile-title">CONSOLE ADMIN</b><div className="mini-metrics"><div><small>JOUEURS</small><strong>{adminOverview?.players_total??'—'}</strong></div><div><small>REPORTS</small><strong>{adminOverview?.reports_open??'—'}</strong></div><div><small>BANS</small><strong>{adminOverview?.bans_total??'—'}</strong></div></div><small className="tile-note">{isAdmin?'Console staff disponible.':'Réservé au personnel autorisé.'}</small>{isAdmin&&<a href="#admin">OUVRIR LA CONSOLE <ArrowRight size={13}/></a>}</article>
+          <article className="showcase-tile showcase-jobs"><div className="showcase-topline"><span>06 / CARRIÈRES</span><BriefcaseBusiness size={15}/></div><b className="tile-title">MÉTIERS & MISSIONS</b><div className="job-preview"><span>🚓 <b>Police</b><small>Sécurité</small></span><span>🚑 <b>Médecin</b><small>Soins</small></span><span>📦 <b>Livreur</b><small>Livraisons</small></span><span>🚕 <b>Taxi</b><small>Transport</small></span></div><small className="tile-note">Carrières et missions professionnelles.</small></article>
+          <article className="showcase-tile showcase-inventory"><div className="showcase-topline"><span>07 / ÉQUIPEMENT</span><span>INVENTAIRE</span></div><b className="tile-title">SAC & OBJETS</b><div className="inventory-preview"><span>🔫</span><span>👕</span><span>🧰</span><span>💊</span><span>🎒</span><span>🔑</span></div><small className="tile-note">Armes, vêtements, objets et équipements.</small><button onClick={()=>session?openCharacterSelect():setShowAuth(true)}>ACCÉDER AU JEU <ArrowRight size={13}/></button></article>
+          <article className="showcase-tile showcase-social"><div className="showcase-topline"><span>08 / AURA PHONE</span><MessageSquareWarning size={15}/></div><div className="phone-preview"><div className="phone-speaker"/><b>AURA PHONE</b><div className="phone-apps"><span>👥<small>Amis</small></span><span>💬<small>Chat</small></span><span>📍<small>GPS</small></span><span>🏦<small>Banque</small></span><span>🛍️<small>Boutique</small></span><span>⚙️<small>Options</small></span></div></div><div className="showcase-copy"><b>TÉLÉPHONE & COMMUNAUTÉ</b><small>Contacts, messages, appels et services.</small></div></article>
+          <article className="showcase-tile showcase-voice"><div className="showcase-topline"><span>09 / COMMUNICATION</span><span>CHAT</span></div><b className="tile-title">CHAT ÉCRIT & VOCAL</b><div className="voice-preview"><span>💬</span><span>🎙️</span><span>👥</span></div><small className="tile-note">Messages et proximité entre joueurs. Le vocal reste à intégrer.</small><button onClick={()=>session?openCharacterSelect():setShowAuth(true)}>REJOINDRE LA VILLE <ArrowRight size={13}/></button></article>
+          <article className="showcase-tile showcase-checklist"><div className="showcase-topline"><span>10 / AURA RP</span><span className="showcase-tag">NEBULA STUDIO</span></div><b className="tile-title">UN UNIVERS COMPLET</b><ul><li>Personnages personnalisables</li><li>Ville 3D et exploration</li><li>Véhicules et garage</li><li>Métiers et missions</li><li>Inventaire et vêtements</li><li>Téléphone et amis</li><li>Chat et administration</li></ul><small className="tile-note">Les fonctions affichées ne sont pas toutes encore opérationnelles.</small></article>
         </div>
       </section>
 
