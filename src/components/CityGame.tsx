@@ -22,6 +22,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(host.clientWidth, host.clientHeight);
+    renderer.domElement.style.touchAction = 'none';
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     host.appendChild(renderer.domElement);
@@ -203,6 +204,33 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const clock = new THREE.Clock();
     let verticalVelocity = 0;
     let grounded = true;
+    let cameraYaw = 0;
+    let cameraPitch = 0;
+    let cameraPointer: number | null = null;
+    let previousPointerX = 0;
+    let previousPointerY = 0;
+    const onCameraPointerDown = (event: PointerEvent) => {
+      cameraPointer = event.pointerId;
+      previousPointerX = event.clientX;
+      previousPointerY = event.clientY;
+      renderer.domElement.setPointerCapture(event.pointerId);
+    };
+    const onCameraPointerMove = (event: PointerEvent) => {
+      if (cameraPointer !== event.pointerId) return;
+      cameraYaw -= (event.clientX - previousPointerX) * 0.006;
+      cameraPitch = THREE.MathUtils.clamp(cameraPitch + (event.clientY - previousPointerY) * 0.004, -1.5, 2.2);
+      previousPointerX = event.clientX;
+      previousPointerY = event.clientY;
+    };
+    const onCameraPointerUp = (event: PointerEvent) => {
+      if (cameraPointer !== event.pointerId) return;
+      cameraPointer = null;
+      if (renderer.domElement.hasPointerCapture(event.pointerId)) renderer.domElement.releasePointerCapture(event.pointerId);
+    };
+    renderer.domElement.addEventListener('pointerdown', onCameraPointerDown);
+    renderer.domElement.addEventListener('pointermove', onCameraPointerMove);
+    renderer.domElement.addEventListener('pointerup', onCameraPointerUp);
+    renderer.domElement.addEventListener('pointercancel', onCameraPointerUp);
     let frame = 0;
     let lastNetworkUpdate = 0;
     const animate = () => {
@@ -237,7 +265,12 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           rotation: player.rotation.y, moving: direction.lengthSq() > 0
         });
       }
-      const target = new THREE.Vector3(player.position.x, 3.2, player.position.z + 7);
+      const cameraDistance = 7;
+      const target = new THREE.Vector3(
+        player.position.x + Math.sin(cameraYaw) * cameraDistance,
+        3.2 + cameraPitch,
+        player.position.z + Math.cos(cameraYaw) * cameraDistance
+      );
       camera.position.lerp(target, 1 - Math.pow(0.001, delta));
       camera.lookAt(player.position.x, 1.2, player.position.z);
       renderer.render(scene, camera);
@@ -257,6 +290,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('resize', resize);
+      renderer.domElement.removeEventListener('pointerdown', onCameraPointerDown);
+      renderer.domElement.removeEventListener('pointermove', onCameraPointerMove);
+      renderer.domElement.removeEventListener('pointerup', onCameraPointerUp);
+      renderer.domElement.removeEventListener('pointercancel', onCameraPointerUp);
       cleanTouch.forEach(fn => fn?.());
       jumpButton?.removeEventListener('pointerdown', jumpTouch);
       scene.traverse(obj => {
@@ -278,7 +315,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       <div><strong>AURA <span>RP</span></strong><small>VILLE LIBRE · PROTOTYPE</small></div>
       <button className="hud-exit" onClick={onExit}>QUITTER</button>
     </div>
-    <div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD · MAJ courir · ESPACE sauter</span><small>{username} · {networkStatus}</small></div>
+    <div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD · MAJ courir · ESPACE sauter · Glisse pour tourner la caméra</span><small>{username} · {networkStatus}</small></div>
     <div className="touch-pad">
       <button id="move-forward" aria-label="Avancer">▲</button>
       <div><button id="move-left" aria-label="Gauche">◀</button><button id="move-back" aria-label="Reculer">▼</button><button id="move-right" aria-label="Droite">▶</button></div>
