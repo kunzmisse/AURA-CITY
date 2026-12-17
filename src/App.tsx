@@ -5,6 +5,7 @@ import { adminRequest, type AdminOverview, type AdminPlayer, type AdminReport } 
 import { isSupabaseConfigured, supabase, type PlayerProfile } from './lib/supabase';
 
 type AuthMode = 'login' | 'signup';
+type SitePage = 'home' | 'world' | 'vehicles' | 'jobs' | 'inventory' | 'phone' | 'community' | 'admin';
 type Character = { id: string; first_name: string; last_name: string; appearance: Record<string, unknown>; created_at: string };
 
 export default function App() {
@@ -17,6 +18,7 @@ export default function App() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [activePage, setActivePage] = useState<SitePage>('home');
   const [showAuth, setShowAuth] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [adminTab, setAdminTab] = useState('Vue générale');
@@ -210,6 +212,14 @@ export default function App() {
     } finally { setBusy(false); }
   };
 
+  const signInSocial = async (provider: 'google' | 'facebook' | 'discord') => {
+    if (!supabase) { setMessage('La connexion sociale attend la configuration Supabase.'); setShowAuth(true); return; }
+    setBusy(true); setMessage('');
+    const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.origin } });
+    if (error) { setMessage(error.message); setBusy(false); }
+  };
+  const navigatePage = (page: SitePage) => { setActivePage(page); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'instant' }); };
+
   const signOut = async () => { await supabase?.auth.signOut(); setPlaying(false); setProfile(null); };
 
   if (playing) return <CityGame onExit={() => setPlaying(false)} accessToken={session?.access_token ?? ''} username={selectedCharacter ? selectedCharacter.first_name + ' ' + selectedCharacter.last_name : displayName} appearance={selectedCharacter?.appearance} />;
@@ -218,10 +228,12 @@ export default function App() {
     <header className="top-nav">
       <a className="brand" href="#home" aria-label="AURA RP accueil"><span className="brand-mark">A</span><span>AURA <b>RP</b><small>BY NEBULA STUDIO</small></span></a>
       <nav className={mobileMenu ? 'nav-links open' : 'nav-links'}>
-        <a href="#univers" onClick={() => setMobileMenu(false)}>L'UNIVERS</a>
-        <a href="#features" onClick={() => setMobileMenu(false)}>FONCTIONNALITÉS</a>
-        <a href="#staff" onClick={() => setMobileMenu(false)}>STAFF</a>
-        {isAdmin && <a href="#admin" onClick={() => setMobileMenu(false)}>ADMINISTRATION</a>}
+        <button onClick={() => navigatePage('home')}>ACCUEIL</button>
+        <button onClick={(event) => { if ((event.target as HTMLElement).closest('button, a')) return; navigatePage('world'); }}}>VILLE</button>
+        <button onClick={(event) => { if ((event.target as HTMLElement).closest('button, a')) return; navigatePage('vehicles'); }}}>VÉHICULES</button>
+        <button onClick={(event) => { if ((event.target as HTMLElement).closest('button, a')) return; navigatePage('jobs'); }}}>MÉTIERS</button>
+        <button onClick={(event) => { if ((event.target as HTMLElement).closest('button, a')) return; navigatePage('community'); }}}>COMMUNAUTÉ</button>
+        {isAdmin && <button onClick={() => navigatePage('admin')}>ADMINISTRATION</button>}
       </nav>
       <div className="nav-actions">
         {session ? <><span className="nav-user"><UserRound size={15}/>{displayName}</span>{isAdmin && <a className="btn-ghost admin-shortcut" href="#admin"><Shield size={15}/> ADMIN</a>}<button className="btn-ghost" onClick={signOut}><LogOut size={15}/> Sortir</button></> :
@@ -231,7 +243,8 @@ export default function App() {
       <button className="menu-toggle" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Menu">{mobileMenu ? <X/> : <Menu/>}</button>
     </header>
 
-    <main>
+    <main className={activePage === 'home' ? 'page-home' : 'page-' + activePage}>
+      {activePage !== 'home' && activePage !== 'admin' && <section className="dedicated-page"><button className="page-back" onClick={() => navigatePage('home')}>← RETOUR À L’ACCUEIL</button><div className="section-kicker">AURA RP / ESPACE DÉDIÉ</div><h1>{activePage === 'world' ? 'AURA CITY · MONDE 3D' : activePage === 'vehicles' ? 'GARAGE & VÉHICULES' : activePage === 'jobs' ? 'MÉTIERS & MISSIONS' : activePage === 'inventory' ? 'INVENTAIRE & ÉQUIPEMENT' : activePage === 'phone' ? 'AURA PHONE' : 'COMMUNAUTÉ & CHAT'}</h1><p>{activePage === 'world' ? 'Explore les quartiers, rencontre les joueurs et entre dans le monde partagé.' : activePage === 'vehicles' ? 'Retrouve les véhicules et le garage. Les modèles et systèmes de conduite sont encore en développement.' : activePage === 'jobs' ? 'Découvre les carrières disponibles et les missions. Les missions seront jouables lorsque les services et la base de données seront configurés.' : activePage === 'inventory' ? 'Gère tes armes, vêtements et objets. L’inventaire complet et sa sauvegarde restent à développer.' : activePage === 'phone' ? 'Le téléphone regroupera les contacts, les messages, la banque, le GPS et les services de la ville.' : 'Retrouve les outils de communication AURA RP. Le chat écrit est en cours de connexion au serveur ; le chat vocal reste à intégrer.'}</p><div className="dedicated-actions"><button className="btn-primary" onClick={() => session ? openCharacterSelect() : setShowAuth(true)}>ACCÉDER AU JEU <ArrowRight/></button><button className="btn-ghost" onClick={() => navigatePage('home')}>RETOUR</button></div></section>}
       <section className="aura-showcase aura-dashboard" id="home" aria-label="Accueil AURA RP">
         <div className="dashboard-brand">
           <div className="dashboard-logo"><span>AURA RP</span><small>BY NEBULA STUDIO</small></div>
