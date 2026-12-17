@@ -258,10 +258,17 @@ export default function App() {
         {isAdmin && <button onClick={() => navigatePage('admin')}>ADMINISTRATION</button>}
       </nav>
       <div className="nav-actions">
-        {session ? <><span className="nav-user"><UserRound size={15}/>{displayName}</span>{isAdmin && <a className="btn-ghost admin-shortcut" href="#admin"><Shield size={15}/> ADMIN</a>}<button className="btn-ghost" onClick={signOut}><LogOut size={15}/> Sortir</button></> :
-          <button className="btn-ghost" onClick={() => {setAuthMode('login');setShowAuth(true);}}>Connexion</button>}
-        <span className="nav-online" style={{display:"inline-flex",alignItems:"center",gap:6,fontSize:11,fontWeight:700,color:"#a8f0c2",whiteSpace:"nowrap"}}><i style={{width:7,height:7,borderRadius:"50%",background:"#35d477",display:"inline-block"}}/> {onlinePlayers} EN LIGNE</span>
-        <button className="btn-primary nav-play" onClick={() => session ? openCharacterSelect() : setShowAuth(true)}>JOUER <ArrowRight size={16}/></button>
+        {session && <span className="nav-user"><UserRound size={15} />{displayName}</span>}
+        {session && isAdmin && <a className="btn-ghost admin-shortcut" href="#admin"><Shield size={15} /> ADMIN</a>}
+        {session ? (
+          <button className="btn-ghost" onClick={signOut}><LogOut size={15} /> Sortir</button>
+        ) : (
+          <button className="btn-ghost" onClick={() => { setAuthMode('login'); setShowAuth(true); }}>Connexion</button>
+        )}
+        <span className="nav-online" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 700, color: '#a8f0c2', whiteSpace: 'nowrap' }}>
+          <i style={{ width: 7, height: 7, borderRadius: '50%', background: '#35d477', display: 'inline-block' }} /> {onlinePlayers} EN LIGNE
+        </span>
+        <button className="btn-primary nav-play" onClick={() => session ? openCharacterSelect() : setShowAuth(true)}>JOUER <ArrowRight size={16} /></button>
       </div>
       <button className="menu-toggle" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Menu">{mobileMenu ? <X/> : <Menu/>}</button>
     </header>
