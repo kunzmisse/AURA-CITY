@@ -400,15 +400,9 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     for (let x = -5; x <= 5; x++) {
       for (let z = -5; z <= 5; z++) {
         if (Math.abs(x) < 2 && Math.abs(z) < 2) continue;
-        // Emplacements réservés aux vrais modèles texturés (appartements et maison).
-        const isRealApartmentLot = x === 2 && z === 2;
-        const isRealHouseLot = x === -3 && z === 3;
-        if (isRealApartmentLot || isRealHouseLot) {
-          const lotX = x * 15 + (x < 0 ? -4 : 4);
-          const lotZ = z * 15;
-          buildingColliders.push({ minX: lotX - 6.8, maxX: lotX + 6.8, minZ: lotZ - 6.2, maxZ: lotZ + 6.2 });
-          continue;
-        }
+        // Îlots réservés aux bâtiments 3D réalistes chargés depuis leurs GLB texturés.
+        const realBuildingLots = ['2,2', '-3,3', '2,-3', '-3,-2', '3,-2'];
+        if (realBuildingLots.includes(`${x},${z}`)) continue;
         const side = x < 0 ? -1 : 1;
         const width = 4 + Math.random() * 5;
         const depth = 4 + Math.random() * 5;
@@ -581,39 +575,58 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
     }
 
-    // Architecture texturée réaliste CC0 : immeuble urbain et maison résidentielle.
-    // Les GLB contiennent leurs propres matériaux et textures PBR.
+    // Bâtiments urbains réalistes : GLB PBR texturés, licence CC0.
+    // Les dimensions sont recalculées depuis chaque modèle pour le poser au sol
+    // et créer une collision adaptée, au lieu de cubes de remplacement.
     const cityArchitectureLoader = new GLTFLoader();
-    const loadCityLandmark = (url: string, x: number, z: number, scale: number, fallbackHeight: number, fallbackColor: number) => {
+    const loadCityLandmark = (url: string, x: number, z: number, scale: number, rotationY = 0) => {
       cityArchitectureLoader.load(url, (gltf) => {
         const landmark = gltf.scene;
         landmark.scale.setScalar(scale);
-        landmark.position.set(x, 0, z);
+        landmark.rotation.y = rotationY;
+        landmark.updateMatrixWorld(true);
+        const initialBounds = new THREE.Box3().setFromObject(landmark);
+        landmark.position.set(x, -initialBounds.min.y, z);
+        landmark.updateMatrixWorld(true);
+        const bounds = new THREE.Box3().setFromObject(landmark);
         landmark.traverse((object) => {
           if (object instanceof THREE.Mesh) {
             object.castShadow = true;
             object.receiveShadow = true;
+            object.frustumCulled = true;
           }
         });
+        buildingColliders.push({
+          minX: bounds.min.x - 0.8, maxX: bounds.max.x + 0.8,
+          minZ: bounds.min.z - 0.8, maxZ: bounds.max.z + 0.8
+        });
         scene.add(landmark);
-      }, undefined, () => {
-        // Bloc de secours si le CDN est temporairement indisponible.
-        const fallback = new THREE.Mesh(
-          new THREE.BoxGeometry(11, fallbackHeight, 10),
-          new THREE.MeshStandardMaterial({ color: fallbackColor, roughness: 0.88 })
-        );
-        fallback.position.set(x, fallbackHeight / 2, z);
-        fallback.castShadow = true;
-        scene.add(fallback);
+      }, undefined, (error) => {
+        console.warn('AURA CITY : modèle architectural indisponible', url, error);
       });
     };
+    // Quartier résidentiel : tour d'appartements et maison déjà intégrée.
     loadCityLandmark(
-      'https://cdn.mint.gg/owned-artifacts/45dece1a5ddba598c2d931ff6c5715c9efe5457bd4642381aed5af4e02e15aed',
-      34, 30, 9, 17, 0xaaa99f
+      'https://cdn.mint.gg/owned-artifacts/7fb990653cda8d88b941cb30e03141b28e8fd1c90cceb10ab01399bfac90972a',
+      34, 30, 12
     );
     loadCityLandmark(
       'https://cdn.mint.gg/owned-artifacts/b9e2049efd24e067cfa7aaedee54a0114889d118a834a927ffc0eca300619b9b',
-      -49, 45, 6, 11, 0x9b6550
+      -49, 45, 6
+    );
+    // Centre d'affaires : gratte-ciel Art déco avec textures intégrées.
+    loadCityLandmark(
+      'https://cdn.mint.gg/owned-artifacts/dfd0c5d6dc684b42bf181111962e4f791d7caebd12ac6ec6843167a7b465c888',
+      34, -45, 25
+    );
+    // Pôle de services : hôpital et concessionnaire automobile.
+    loadCityLandmark(
+      'https://cdn.mint.gg/owned-artifacts/7145cfefcea5448e0b982084d66776ac8f4704b14d091b013fff5e789a679ba0',
+      -49, -30, 14
+    );
+    loadCityLandmark(
+      'https://cdn.mint.gg/owned-artifacts/006010616a753da774713f7eb674444193e9a8c7caa1f1e561b938ae40f63917',
+      49, -30, 15
     );
 
     // Réseau de rues secondaires : relie les îlots d'immeubles au lieu d'un seul carrefour.
