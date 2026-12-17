@@ -378,49 +378,71 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     }
 
     const player = new THREE.Group();
-    const body = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.42, 0.85, 5, 10),
-      new THREE.MeshStandardMaterial({ color: typeof appearance?.outfitColor === 'string' ? appearance.outfitColor : '#12a8ff', roughness: 0.48 })
-    );
-    body.position.y = 1.05;
-    body.castShadow = true;
-    player.add(body);
+    // Avatar humain stylisé : proportions plus naturelles, vêtements séparés et détails du visage.
+    const skinColor = typeof appearance?.skinTone === 'string' ? appearance.skinTone : '#c88962';
+    const skinMaterial = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.78 });
+    const topMaterial = new THREE.MeshStandardMaterial({ color: typeof appearance?.outfitColor === 'string' ? appearance.outfitColor : '#263b58', roughness: 0.72 });
+    const pantsMaterial = new THREE.MeshStandardMaterial({ color: typeof appearance?.pantsColor === 'string' ? appearance.pantsColor : '#202a3a', roughness: 0.88 });
+    const shoeMaterial = new THREE.MeshStandardMaterial({ color: typeof appearance?.shoeColor === 'string' ? appearance.shoeColor : '#f1f1ed', roughness: 0.82 });
+    const hairMaterial = new THREE.MeshStandardMaterial({ color: typeof appearance?.hairColor === 'string' ? appearance.hairColor : '#29202a', roughness: 0.92 });
+    const detailMaterial = new THREE.MeshStandardMaterial({ color: '#20232b', roughness: 0.6 });
+    const addPart = (geometry: THREE.BufferGeometry, material: THREE.Material, position: [number, number, number], scale?: [number, number, number]) => {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(...position);
+      if (scale) mesh.scale.set(...scale);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      player.add(mesh);
+      return mesh;
+    };
 
-    const pantsMaterial = new THREE.MeshStandardMaterial({ color: typeof appearance?.pantsColor === 'string' ? appearance.pantsColor : '#26364d', roughness: 0.82 });
-    const shoeMaterial = new THREE.MeshStandardMaterial({ color: typeof appearance?.shoeColor === 'string' ? appearance.shoeColor : '#111827', roughness: 0.75 });
+    // Baskets avec semelles, jambes et bassin.
     for (const side of [-1, 1]) {
-      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.145, 0.62, 4, 8), pantsMaterial);
-      leg.position.set(side * 0.19, 0.43, 0);
-      leg.castShadow = true;
-      player.add(leg);
-      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.14, 0.38), shoeMaterial);
-      shoe.position.set(side * 0.19, 0.1, 0.07);
-      shoe.castShadow = true;
-      player.add(shoe);
-      const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.52, 4, 8), new THREE.MeshStandardMaterial({ color: typeof appearance?.skinTone === 'string' ? appearance.skinTone : '#d7e9ff' }));
-      arm.position.set(side * 0.43, 1.12, 0);
-      arm.rotation.z = side * -0.12;
-      arm.castShadow = true;
-      player.add(arm);
+      addPart(new THREE.BoxGeometry(0.29, 0.075, 0.43), shoeMaterial, [side * 0.145, 0.105, 0.075]);
+      addPart(new THREE.BoxGeometry(0.29, 0.055, 0.39), detailMaterial, [side * 0.145, 0.065, 0.065]);
+      addPart(new THREE.CapsuleGeometry(0.105, 0.48, 5, 9), pantsMaterial, [side * 0.145, 0.43, 0]);
+      addPart(new THREE.SphereGeometry(0.13, 12, 10), pantsMaterial, [side * 0.145, 0.72, 0]);
     }
-    const head = new THREE.Mesh(
-      new THREE.SphereGeometry(0.27, 16, 16),
-      new THREE.MeshStandardMaterial({ color: typeof appearance?.skinTone === 'string' ? appearance.skinTone : '#d7e9ff' })
-    );
-    head.position.y = 1.85;
-    player.add(head);
+    addPart(new THREE.BoxGeometry(0.43, 0.22, 0.25), pantsMaterial, [0, 0.78, 0]);
+
+    // Sweat / veste avec torse, épaules, manches et poignets.
+    addPart(new THREE.CapsuleGeometry(0.265, 0.48, 6, 12), topMaterial, [0, 1.22, 0]);
+    addPart(new THREE.SphereGeometry(0.285, 14, 12), topMaterial, [0, 1.48, 0]);
+    for (const side of [-1, 1]) {
+      const sleeve = addPart(new THREE.CapsuleGeometry(0.105, 0.43, 5, 9), topMaterial, [side * 0.37, 1.22, 0], [1, 1, 1]);
+      sleeve.rotation.z = side * -0.16;
+      const hand = addPart(new THREE.SphereGeometry(0.095, 12, 10), skinMaterial, [side * 0.405, 0.91, 0.015]);
+      hand.scale.set(0.82, 1.12, 0.82);
+      addPart(new THREE.SphereGeometry(0.105, 12, 10), topMaterial, [side * 0.275, 1.48, 0]);
+    }
+    addPart(new THREE.CylinderGeometry(0.085, 0.095, 0.13, 12), skinMaterial, [0, 1.66, 0]);
+
+    // Tête, oreilles, nez, yeux et ligne de bouche orientés vers l'avant (+Z).
+    addPart(new THREE.SphereGeometry(0.235, 20, 16), skinMaterial, [0, 1.91, 0.015], [0.9, 1.12, 0.88]);
+    for (const side of [-1, 1]) {
+      addPart(new THREE.SphereGeometry(0.052, 10, 8), skinMaterial, [side * 0.222, 1.91, 0]);
+      addPart(new THREE.SphereGeometry(0.022, 10, 8), detailMaterial, [side * 0.085, 1.96, 0.211]);
+    }
+    addPart(new THREE.SphereGeometry(0.035, 10, 8), skinMaterial, [0, 1.88, 0.218], [0.8, 0.8, 0.8]);
+    addPart(new THREE.BoxGeometry(0.075, 0.012, 0.012), detailMaterial, [0, 1.82, 0.215]);
+
+    // Coiffures distinctes selon le choix du joueur.
     const hairStyle = typeof appearance?.hair === 'string' ? appearance.hair : 'short';
-    const hair = new THREE.Mesh(
-      hairStyle === 'curly' ? new THREE.SphereGeometry(0.31, 14, 10) : new THREE.SphereGeometry(0.275, 16, 10),
-      new THREE.MeshStandardMaterial({ color: typeof appearance?.hairColor === 'string' ? appearance.hairColor : '#29202a', roughness: 0.9 })
-    );
-    hair.position.set(0, hairStyle === 'shaved' ? 2.08 : 2.12, 0);
-    hair.scale.set(1, hairStyle === 'shaved' ? 0.18 : hairStyle === 'curly' ? 0.8 : 0.55, hairStyle === 'long' ? 1.25 : 1);
-    if (hairStyle !== 'shaved') player.add(hair);
-    if (hairStyle === 'long') {
-      const backHair = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.42, 4, 8), new THREE.MeshStandardMaterial({ color: typeof appearance?.hairColor === 'string' ? appearance.hairColor : '#29202a' }));
-      backHair.position.set(0, 1.78, -0.2);
-      player.add(backHair);
+    if (hairStyle !== 'shaved') {
+      addPart(new THREE.SphereGeometry(hairStyle === 'curly' ? 0.255 : 0.24, 16, 12), hairMaterial,
+        [0, 2.105, -0.005], [1.02, hairStyle === 'curly' ? 0.72 : 0.52, 0.98]);
+      if (hairStyle === 'long') {
+        addPart(new THREE.CapsuleGeometry(0.105, 0.34, 4, 8), hairMaterial, [0, 1.82, -0.17]);
+        for (const side of [-1, 1]) addPart(new THREE.CapsuleGeometry(0.065, 0.25, 4, 7), hairMaterial, [side * 0.205, 1.86, -0.035]);
+      } else if (hairStyle === 'curly') {
+        for (let i = 0; i < 7; i++) {
+          const angle = (i / 7) * Math.PI * 2;
+          addPart(new THREE.SphereGeometry(0.075, 9, 8), hairMaterial,
+            [Math.cos(angle) * 0.17, 2.12 + (i % 2) * 0.035, Math.sin(angle) * 0.14]);
+        }
+      } else {
+        addPart(new THREE.SphereGeometry(0.11, 12, 9), hairMaterial, [0, 2.105, 0.15], [1.1, 0.45, 0.75]);
+      }
     }
     player.position.set(0, 0, 0);
     scene.add(player);
