@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { createCharacter } from 'ara3d';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -38,6 +42,19 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     renderer.toneMappingExposure = 1.12;
     renderer.setClearColor(0x9bb7cc, 1);
     host.appendChild(renderer.domElement);
+
+    // Pipeline de rendu inspiré du moteur de référence : lumière diffuse,
+    // bloom discret et sortie colorimétrique après les passes de post-traitement.
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(host.clientWidth, host.clientHeight),
+      0.62,
+      0.48,
+      0.82
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
 
     const skyNight = new THREE.Color(0x071226);
     const skyDay = new THREE.Color(0xc7d9e8);
@@ -1897,7 +1914,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         weaponUpperArmBone.rotation.z = aiming ? -0.42 : 0;
         weaponForearmBone.rotation.x = aiming ? -0.58 : 0;
       }
-      renderer.render(scene, camera);
+      composer.render();
     };
     animate();
 
@@ -1906,6 +1923,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       camera.aspect = host.clientWidth / host.clientHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(host.clientWidth, host.clientHeight);
+      composer.setSize(host.clientWidth, host.clientHeight);
     };
     window.addEventListener('resize', resize);
 
@@ -1986,6 +2004,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       playerCharacter?.dispose();
       remoteAnimators.forEach(animator => animator.character.dispose());
       remoteAnimators.clear();
+      composer.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     };
