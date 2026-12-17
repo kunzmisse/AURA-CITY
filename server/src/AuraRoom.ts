@@ -25,10 +25,20 @@ export class AuraRoom extends Room<WorldState> {
     return { id: data.user.id, username: profile.username };
   }
 
-  onJoin(client: Client, _options: unknown, auth: AuthData) {
+  onJoin(client: Client, options: unknown, auth: AuthData) {
     const player = new PlayerState();
     player.userId = auth.id;
     player.username = auth.username;
+    const appearance = options && typeof options === "object"
+      ? (options as { appearance?: Record<string, unknown> }).appearance
+      : undefined;
+    const color = (value: unknown, fallback: string) =>
+      typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
+    player.skinTone = color(appearance?.skinTone, player.skinTone);
+    player.outfitColor = color(appearance?.outfitColor, player.outfitColor);
+    player.pantsColor = color(appearance?.pantsColor, player.pantsColor);
+    player.shoeColor = color(appearance?.shoeColor, player.shoeColor);
+    player.hairColor = color(appearance?.hairColor, player.hairColor);
     player.x = (Math.random() - 0.5) * 8;
     player.z = (Math.random() - 0.5) * 8;
     this.state.players.set(client.sessionId, player);
