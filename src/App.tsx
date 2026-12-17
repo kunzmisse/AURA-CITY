@@ -329,7 +329,8 @@ export default function App() {
         </form>
       </div>
     </div>}
-\n    {showAuth && <div className="modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setShowAuth(false);}}>
+
+    {showAuth && <div className="modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setShowAuth(false);}}>
       <div className="auth-modal"><button className="modal-close" onClick={()=>setShowAuth(false)}><X/></button><div className="section-kicker">BIENVENUE DANS AURA CITY</div><h2>{authMode==='signup'?'CRÉE TON':'HEUREUX DE TE'}<br/><em>{authMode==='signup'?'PERSONNAGE':'REVOIR'}</em></h2>
         <div className="auth-tabs"><button className={authMode==='signup'?'active':''} onClick={()=>{setAuthMode('signup');setMessage('');}}>INSCRIPTION</button><button className={authMode==='login'?'active':''} onClick={()=>{setAuthMode('login');setMessage('');}}>CONNEXION</button></div>
         <form onSubmit={submitAuth}>
