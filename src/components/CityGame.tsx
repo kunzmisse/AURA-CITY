@@ -375,9 +375,13 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
 
     const buildingColliders: Array<{ minX: number; maxX: number; minZ: number; maxZ: number }> = [];
     // Matériaux partagés entre les bâtiments : évite de recréer des centaines d'objets GPU.
-    const buildingMats = [0x243b59, 0x1b2d49, 0x30445e, 0x182941, 0x26344a].map(
-      color => new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.15 })
+    const buildingMats = [0xb9b4a8, 0x8e9ba2, 0xc6b59b, 0x9b7664, 0x687d87, 0xd0c8b7].map(
+      color => new THREE.MeshStandardMaterial({ color, roughness: 0.88, metalness: 0.04 })
     );
+    const facadeTrimMat = new THREE.MeshStandardMaterial({ color: 0xe0d8c8, roughness: 0.9 });
+    const brickMat = new THREE.MeshStandardMaterial({ color: 0x985e49, roughness: 1 });
+    const balconyGlassMat = new THREE.MeshStandardMaterial({ color: 0x8db8c1, roughness: 0.22, metalness: 0.25, transparent: true, opacity: 0.72 });
+    const acUnitMat = new THREE.MeshStandardMaterial({ color: 0x68747a, roughness: 0.75, metalness: 0.25 });
     const windowMat = new THREE.MeshStandardMaterial({
       color: 0x7edcff, emissive: 0x1678aa, emissiveIntensity: 0.48,
       metalness: 0.25, roughness: 0.3
@@ -411,9 +415,11 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         const height = 5 + Math.random() * 24;
         const bx = x * 15 + side * 4;
         const bz = z * 15;
+        const styleSeed = Math.abs(x * 13 + z * 7);
+        const buildingStyle = styleSeed % 4;
         const building = new THREE.Mesh(
           new THREE.BoxGeometry(width, height, depth),
-          buildingMats[Math.floor(Math.random() * buildingMats.length)]
+          buildingMats[styleSeed % buildingMats.length]
         );
         building.position.set(bx, height / 2, bz);
         buildingColliders.push({ minX: bx - width / 2 - 0.55, maxX: bx + width / 2 + 0.55, minZ: bz - depth / 2 - 0.55, maxZ: bz + depth / 2 + 0.55 });
@@ -449,12 +455,34 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
             scene.add(pane);
           }
         }
-        const cornice = new THREE.Mesh(new THREE.BoxGeometry(width + 0.35, 0.28, depth + 0.35), frameMat);
-        cornice.position.set(bx, height + 0.12, bz);
+        // Encadrements verticaux et bandeaux d'étage : façades moins uniformes.
+        for (const edge of [-1, 1]) {
+          const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.16, height, 0.18), facadeTrimMat);
+          pilaster.position.set(bx + edge * (width / 2 - 0.12), height / 2, bz + depth / 2 + 0.1);
+          scene.add(pilaster);
+        }
+        for (let floor = 1; floor < Math.floor(height / 3.2); floor++) {
+          const band = new THREE.Mesh(new THREE.BoxGeometry(width + 0.18, 0.12, 0.16), facadeTrimMat);
+          band.position.set(bx, floor * 3.15, bz + depth / 2 + 0.1);
+          scene.add(band);
+        }
+        const cornice = new THREE.Mesh(new THREE.BoxGeometry(width + 0.55, 0.38, depth + 0.55), facadeTrimMat);
+        cornice.position.set(bx, height + 0.16, bz);
         scene.add(cornice);
-        const rooftop = new THREE.Mesh(new THREE.BoxGeometry(width * 0.38, 0.65, depth * 0.34), buildingMats[1]);
-        rooftop.position.set(bx - width * 0.18, height + 0.48, bz);
+        const rooftop = new THREE.Mesh(new THREE.BoxGeometry(width * 0.38, 0.65, depth * 0.34), buildingMats[(styleSeed + 2) % buildingMats.length]);
+        rooftop.position.set(bx - width * 0.18, height + 0.55, bz);
         scene.add(rooftop);
+        // Quelques bâtiments reçoivent un toit en pente, d'autres une terrasse technique.
+        if (buildingStyle === 1 && height < 13) {
+          const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(width, depth) * 0.72, 2.8, 4), brickMat);
+          roof.rotation.y = Math.PI / 4;
+          roof.position.set(bx, height + 1.35, bz);
+          scene.add(roof);
+        } else {
+          const vent = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.75, 0.9), acUnitMat);
+          vent.position.set(bx + width * 0.24, height + 0.65, bz - depth * 0.18);
+          scene.add(vent);
+        }
         // Rez-de-chaussée commercial : vitrines, porte, auvent et enseigne propres à chaque façade.
         const shopIndex = Math.abs(x * 7 + z * 3) % shopPalette.length;
         const shopAwningMat = shopAwningMats[shopIndex];
@@ -492,22 +520,66 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         if (height > 15 && Math.abs(z) > 15) {
           for (let floor = 1; floor < Math.floor(height / 5); floor++) {
             const balcony = new THREE.Mesh(
-              new THREE.BoxGeometry(width * 0.72, 0.12, 0.72),
-              frameMat
+              new THREE.BoxGeometry(width * 0.72, 0.16, 0.9),
+              facadeTrimMat
             );
-            balcony.position.set(bx, floor * 4.8 + 1.1, bz + depth / 2 + 0.38);
+            balcony.position.set(bx, floor * 4.8 + 1.1, bz + depth / 2 + 0.42);
             scene.add(balcony);
             const rail = new THREE.Mesh(
-              new THREE.BoxGeometry(width * 0.72, 0.42, 0.07),
-              poleMat
+              new THREE.BoxGeometry(width * 0.72, 0.5, 0.08),
+              buildingStyle === 2 ? balconyGlassMat : poleMat
             );
-            rail.position.set(bx, floor * 4.8 + 1.36, bz + depth / 2 + 0.7);
+            rail.position.set(bx, floor * 4.8 + 1.42, bz + depth / 2 + 0.82);
             scene.add(rail);
+            for (const supportX of [-0.32, 0.32]) {
+              const support = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 0.08), frameMat);
+              support.position.set(bx + width * supportX, floor * 4.8 + 1.38, bz + depth / 2 + 0.82);
+              scene.add(support);
+            }
           }
         }
       }
     }
 
+
+    // Éclairage public et mobilier urbain sur les grands axes.
+    const lampPoleMat = new THREE.MeshStandardMaterial({ color: 0x303b43, metalness: 0.72, roughness: 0.35 });
+    const lampGlowMat = new THREE.MeshStandardMaterial({ color: 0xffe6a3, emissive: 0xffc45b, emissiveIntensity: 1.35 });
+    for (const roadX of [-71.5, -41.5, 41.5, 71.5]) {
+      for (let z = -82; z <= 82; z += 41) {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 5.2, 7), lampPoleMat);
+        pole.position.set(roadX + 3.7, 2.6, z); pole.castShadow = true; scene.add(pole);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.09, 0.09), lampPoleMat);
+        arm.position.set(roadX + 4.15, 5.05, z); scene.add(arm);
+        const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.16, 0.32), lampGlowMat);
+        bulb.position.set(roadX + 4.65, 4.95, z); scene.add(bulb);
+      }
+    }
+    // Traversées piétonnes peintes aux intersections principales.
+    const crossingMat = new THREE.MeshBasicMaterial({ color: 0xe7e5d9 });
+    for (const roadX of [-71.5, -41.5, 41.5, 71.5]) {
+      for (const roadZ of [-52.5, -7.5, 37.5]) {
+        for (let stripe = 0; stripe < 7; stripe++) {
+          const mark = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.035, 3.6), crossingMat);
+          mark.position.set(roadX - 2.2 + stripe * 0.72, 0.065, roadZ - 4.2);
+          scene.add(mark);
+        }
+      }
+    }
+    // Rangées d'arbres et bancs pour casser l'aspect minéral des rues.
+    const avenueTreeTrunk = new THREE.MeshStandardMaterial({ color: 0x72503a, roughness: 1 });
+    const avenueTreeLeaves = new THREE.MeshStandardMaterial({ color: 0x39734b, roughness: 1 });
+    for (const roadX of [-71.5, -41.5, 41.5, 71.5]) {
+      for (let z = -90; z <= 90; z += 30) {
+        for (const side of [-1, 1]) {
+          const tx = roadX + side * 4.1;
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 2.8, 7), avenueTreeTrunk);
+          trunk.position.set(tx, 1.4, z); trunk.castShadow = true; scene.add(trunk);
+          const crown = new THREE.Mesh(new THREE.SphereGeometry(1.35, 9, 7), avenueTreeLeaves);
+          crown.position.set(tx, 3.25, z); crown.castShadow = true; scene.add(crown);
+        }
+      }
+    }
 
     // Architecture texturée réaliste CC0 : immeuble urbain et maison résidentielle.
     // Les GLB contiennent leurs propres matériaux et textures PBR.
