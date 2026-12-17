@@ -1032,15 +1032,16 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           });
           return found;
         };
-        weaponHandBone = boneByNames(['mixamorigrighthand', 'righthand', 'handr']);
-        weaponUpperArmBone = boneByNames(['mixamorigrightarm', 'rightupperarm', 'upperarmr']);
-        weaponForearmBone = boneByNames(['mixamorigrightforearm', 'rightforearm', 'forearmr']);
-        if (weaponHandBone) {
+        const foundHand = boneByNames(['mixamorigrighthand', 'righthand', 'handr']);
+        weaponHandBone = foundHand as THREE.Bone | null;
+        weaponUpperArmBone = boneByNames(['mixamorigrightarm', 'rightupperarm', 'upperarmr']) as THREE.Bone | null;
+        weaponForearmBone = boneByNames(['mixamorigrightforearm', 'rightforearm', 'forearmr']) as THREE.Bone | null;
+        if (foundHand) {
           player.remove(weaponVisual);
-          weaponHandBone.add(weaponVisual);
+          (foundHand as THREE.Bone).add(weaponVisual);
           weaponVisual.position.set(0, 0, 0.04);
           weaponVisual.rotation.set(-Math.PI / 2, 0, 0);
-          console.info('AURA weapon attached to right hand bone', weaponHandBone.name);
+          console.info('AURA weapon attached to right hand bone', (foundHand as THREE.Bone).name);
         } else {
           console.warn('AURA right hand bone not found; using shoulder-level weapon mount.');
         }
