@@ -1150,6 +1150,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       console.error('AURA multiplayer connection failed', error);
     });
     const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
       const key = e.key.toLowerCase();
       if (key === 'e') toggleVehicle();
       if (key === 'f') refuelVehicle();
@@ -1336,10 +1338,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       { id: 'pistol', name: 'Pistolet', type: 'Arme de poing', magazine: 10, reserve: 50, interval: 360, automatic: false },
       { id: 'ak47', name: 'AK-47', type: 'Fusil automatique', magazine: 30, reserve: 120, interval: 105, automatic: true },
       { id: 'smg', name: 'Mitraillette', type: 'Arme automatique', magazine: 40, reserve: 160, interval: 75, automatic: true },
-      { id: 'rifle', name: 'Fusil', type: 'Fusil', magazine: 30, reserve: 120, interval: 220, automatic: false }
+      { id: 'rifle', name: 'Fusil', type: 'Fusil automatique', magazine: 30, reserve: 120, interval: 145, automatic: true }
     ] as const;
     type WeaponId = typeof weaponCatalog[number]['id'];
-    let selectedWeapon = weaponCatalog[0];
+    let selectedWeapon: typeof weaponCatalog[number] = weaponCatalog[0];
     const magazines: Record<WeaponId, number> = { pistol: 10, ak47: 30, smg: 40, rifle: 30 };
     const reserves: Record<WeaponId, number> = { pistol: 50, ak47: 120, smg: 160, rifle: 120 };
     const weaponPanel = document.getElementById('aura-weapon-panel');
@@ -1348,7 +1350,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const ammoHud = document.getElementById('aura-ammo-hud');
     const weaponStatus = document.getElementById('aura-weapon-status');
     const weaponButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-weapon]'));
-    const reloadButton = document.getElementById('aura-reload');
+    const reloadButton = document.getElementById('aura-reload') as HTMLButtonElement | null;
     const fireButton = document.getElementById('aura-fire');
     const weaponVisual = new THREE.Group();
     weaponVisual.position.set(0.32, 1.22, 0.3);
@@ -1662,7 +1664,6 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       weaponToggle?.removeEventListener('click', toggleWeaponPanel);
       weaponClose?.removeEventListener('click', closeWeaponPanel);
       reloadButton?.removeEventListener('click', reloadWeapon);
-      weaponButtons.forEach(button => button.replaceWith(button.cloneNode(true)));
       weaponEffects.forEach(effect => {
         scene.remove(effect.object);
         if (effect.object instanceof THREE.Line) {
