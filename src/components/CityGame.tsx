@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { createCharacter } from 'ara3d';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Client } from 'colyseus.js';
 import { supabase } from '../lib/supabase';
@@ -25,8 +26,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     if (!host) return;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xc7d9e8);
-    scene.fog = new THREE.Fog(0xb9b5aa, 42, 155);
+    scene.background = null;
+    scene.fog = new THREE.Fog(0xb9b5aa, 42, 190);
 
     const camera = new THREE.PerspectiveCamera(65, host.clientWidth / host.clientHeight, 0.1, 260);
     camera.position.set(0, 5, 9);
@@ -68,6 +69,18 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     scene.add(sun);
     const dayNightSky = new THREE.Color();
     const dayNightFog = new THREE.Color();
+
+    // Ciel atmosphérique physique Three.js (diffusion Rayleigh/Mie), pas un aplat coloré.
+    const realSky = new Sky();
+    realSky.scale.setScalar(240);
+    realSky.renderOrder = -1000;
+    realSky.material.depthWrite = false;
+    const skyUniforms = realSky.material.uniforms;
+    skyUniforms['turbidity'].value = 7.5;
+    skyUniforms['rayleigh'].value = 2.2;
+    skyUniforms['mieCoefficient'].value = 0.006;
+    skyUniforms['mieDirectionalG'].value = 0.82;
+    scene.add(realSky);
 
     // Texture procédurale discrète du sol : grain minéral pour éviter l'aspect plastique.
     const groundCanvas = document.createElement('canvas');
@@ -1987,11 +2000,12 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         const transition = (cycleTime - 2280) / 120;
         daylight = transition * transition * (3 - 2 * transition);
       }
-      scene.background = dayNightSky.lerpColors(skyNight, skyDay, daylight);
+      dayNightSky.lerpColors(skyNight, skyDay, daylight);
       if (scene.fog instanceof THREE.Fog) scene.fog.color.copy(dayNightFog.lerpColors(fogNight, fogDay, daylight));
       hemi.intensity = THREE.MathUtils.lerp(0.38, 1.65, daylight);
       sun.intensity = THREE.MathUtils.lerp(0.18, 3.4, daylight);
-      sun.position.set(-25, THREE.MathUtils.lerp(12, 48, daylight), 20);
+      sun.position.set(-25, THREE.MathUtils.lerp(-18, 48, daylight), 20);
+      skyUniforms['sunPosition'].value.copy(sun.position);
       sun.color.setRGB(
         THREE.MathUtils.lerp(0.62, 1, daylight),
         THREE.MathUtils.lerp(0.68, 0.91, daylight),
