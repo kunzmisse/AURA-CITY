@@ -622,9 +622,9 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       const actions: Record<string, THREE.AnimationAction> = {};
       for (const clip of gltf.animations || []) {
         const name = clip.name.toLowerCase();
-        if (name.includes('idle')) actions.idle = mixer.clipAction(clip);
-        else if (name === 'walk' || name.includes('walk')) actions.walk = mixer.clipAction(clip);
-        else if (name === 'run' || name.includes('run')) actions.run = mixer.clipAction(clip);
+        if (name === 'idle') actions.idle = mixer.clipAction(clip);
+        else if (name === 'walk') actions.walk = mixer.clipAction(clip);
+        else if (name === 'run') actions.run = mixer.clipAction(clip);
       }
       const initial = actions.idle || actions.walk || actions.run;
       if (initial) initial.reset().play();
@@ -658,6 +658,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         root.children.forEach(child => { child.visible = false; });
       }
       model.name = 'aura-rigged-human';
+      root.userData.gender = gender;
       root.add(model);
       const animator = createAnimator(model, gltf);
       if (remoteId) remoteAnimators.set(remoteId, animator);
@@ -855,7 +856,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       });
       joined.state.players.onAdd((remote: any, sessionId: string) => {
         if (sessionId === joined.sessionId) return;
-        const avatar = player.clone(true);
+        const avatar = cloneSkeleton(player) as THREE.Group;
         avatar.traverse((object) => {
           if (!(object instanceof THREE.Mesh)) return;
           const original = object.material;
@@ -879,7 +880,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         remotePlayers.set(sessionId, avatar);
         const applyRemoteState = () => {
           const remoteGender = remote.gender === 'female' ? 'female' : 'male';
-          if (humanModels[remoteGender] && !avatar.getObjectByName('aura-rigged-human')) {
+          if (humanModels[remoteGender] && avatar.userData.gender !== remoteGender) {
             installHumanModel(avatar, remoteGender, sessionId);
             const model = avatar.children.find(child => child.name === 'aura-rigged-human');
             if (model) model.name = 'aura-rigged-human';
