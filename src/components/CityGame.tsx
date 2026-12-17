@@ -1023,6 +1023,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       });
       root.add(character.scene);
       if (!remoteId) {
+        // installAraCharacter masque l'ancien mannequin ; l'arme doit rester visible.
+        weaponVisual.visible = true;
         const boneByNames = (names: string[]) => {
           let found: THREE.Bone | null = null;
           character.scene.traverse((object: THREE.Object3D) => {
