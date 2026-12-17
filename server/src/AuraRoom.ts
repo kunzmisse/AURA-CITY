@@ -1,4 +1,5 @@
 import { Room, Client } from "@colyseus/core";
+import { createClient } from "@supabase/supabase-js";
 import { WorldState, PlayerState } from "./state.js";
 import { supabase } from "./supabase.js";
 
@@ -20,8 +21,17 @@ export class AuraRoom extends Room<WorldState> {
     if (!supabase || !options?.token) throw new Error("Authentification requise.");
     const { data, error } = await supabase.auth.getUser(options.token);
     if (error || !data.user) throw new Error("Session Supabase invalide.");
-    const { data: profile } = await supabase.from("profiles")
+    const supabaseUrl = process.env.SUPABASE_URL;
+    const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
+    if (!supabaseUrl || !supabaseAnonKey) throw new Error("Configuration Supabase serveur manquante.");
+    // La table profiles applique RLS : la requête doit porter le JWT du joueur.
+    const userClient = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: `Bearer ${options.token}` } },
+    });
+    const { data: profile, error: profileError } = await userClient.from("profiles")
       .select("id, username").eq("id", data.user.id).maybeSingle();
+    if (profileError) throw new Error("Impossible de lire le profil joueur : " + profileError.message);
     if (!profile) throw new Error("Profil joueur introuvable.");
     return { id: data.user.id, username: profile.username };
   }
@@ -40,6 +50,8 @@ export class AuraRoom extends Room<WorldState> {
     player.pantsColor = color(appearance?.pantsColor, player.pantsColor);
     player.shoeColor = color(appearance?.shoeColor, player.shoeColor);
     player.hairColor = color(appearance?.hairColor, player.hairColor);
+    player.hair = typeof appearance?.hair === "string" ? appearance.hair.slice(0, 24) : "short";
+    player.outfitStyle = typeof appearance?.outfitStyle === "string" ? appearance.outfitStyle.slice(0, 24) : "streetwear";
     player.gender = appearance?.gender === "female" ? "female" : "male";
     const age = Number(appearance?.age);
     player.age = Number.isFinite(age) ? Math.max(18, Math.min(80, Math.round(age))) : 25;
