@@ -218,6 +218,7 @@ export default function App() {
         <a href="#univers" onClick={() => setMobileMenu(false)}>L'UNIVERS</a>
         <a href="#features" onClick={() => setMobileMenu(false)}>FONCTIONNALITÉS</a>
         <a href="#staff" onClick={() => setMobileMenu(false)}>STAFF</a>
+        {isAdmin && <a href="#admin" onClick={() => setMobileMenu(false)}>ADMINISTRATION</a>}
       </nav>
       <div className="nav-actions">
         {session ? <><span className="nav-user"><UserRound size={15}/>{displayName}</span><button className="btn-ghost" onClick={signOut}><LogOut size={15}/> Sortir</button></> :
@@ -270,7 +271,7 @@ export default function App() {
         <button className="btn-primary btn-large" onClick={() => setShowAuth(true)}>CRÉER MON COMPTE <ArrowRight/></button>
       </section>
 
-      {isAdmin && <section className="admin-section">
+      {isAdmin && <section className="admin-section" id="admin">
         <div className="section-kicker">NEBULA STUDIO / STAFF</div><h2>ADMINISTRATION <em>AURA RP</em></h2>
         <div className="admin-layout">
           <aside>{['Vue générale','Joueurs','Modération','Signalements','Paramètres'].map(t=><button className={adminTab===t?'selected':''} key={t} onClick={()=>{setAdminTab(t);setAdminNotice('');}}>{t}</button>)}</aside>
