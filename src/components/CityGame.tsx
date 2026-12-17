@@ -6,7 +6,6 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { createCharacter } from 'ara3d';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Client } from 'colyseus.js';
 import { supabase } from '../lib/supabase';
@@ -26,8 +25,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     if (!host) return;
 
     const scene = new THREE.Scene();
-    scene.background = null;
-    scene.fog = new THREE.Fog(0xb9b5aa, 42, 190);
+    scene.background = new THREE.Color(0x9eaaae);
+    scene.fog = new THREE.Fog(0x9aa3a3, 42, 190);
 
     const camera = new THREE.PerspectiveCamera(65, host.clientWidth / host.clientHeight, 0.1, 260);
     camera.position.set(0, 5, 9);
@@ -57,10 +56,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
 
-    const skyNight = new THREE.Color(0x071226);
-    const skyDay = new THREE.Color(0xc7d9e8);
-    const fogNight = new THREE.Color(0x101d32);
-    const fogDay = new THREE.Color(0xb9b5aa);
+    const skyNight = new THREE.Color(0x101923);
+    const skyDay = new THREE.Color(0x9eaaae);
+    const fogNight = new THREE.Color(0x151e25);
+    const fogDay = new THREE.Color(0x9aa3a3);
     const hemi = new THREE.HemisphereLight(0xfff1dc, 0x5d594d, 1.4);
     scene.add(hemi);
     const sun = new THREE.DirectionalLight(0xffe3bd, 3.1);
@@ -70,17 +69,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const dayNightSky = new THREE.Color();
     const dayNightFog = new THREE.Color();
 
-    // Ciel atmosphérique physique Three.js (diffusion Rayleigh/Mie), pas un aplat coloré.
-    const realSky = new Sky();
-    realSky.scale.setScalar(240);
-    realSky.renderOrder = -1000;
-    realSky.material.depthWrite = false;
-    const skyUniforms = realSky.material.uniforms;
-    skyUniforms['turbidity'].value = 7.5;
-    skyUniforms['rayleigh'].value = 2.2;
-    skyUniforms['mieCoefficient'].value = 0.006;
-    skyUniforms['mieDirectionalG'].value = 0.82;
-    scene.add(realSky);
+    // Ciel neutre et lisible, sans dôme atmosphérique qui masque la scène.
 
     // Texture procédurale discrète du sol : grain minéral pour éviter l'aspect plastique.
     const groundCanvas = document.createElement('canvas');
@@ -294,28 +283,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       scene.add(palm);
     });
 
-    // Petits immeubles de skyline en arrière-plan pour fermer l'horizon de la métropole.
-    const skylineMats = [0x14243a, 0x1b2b45, 0x20344f].map(color =>
-      new THREE.MeshStandardMaterial({ color, roughness: 0.86, metalness: 0.12 })
-    );
-    for (let i = 0; i < 24; i++) {
-      const side = i % 2 === 0 ? -1 : 1;
-      const x = side * (104 + (i % 3) * 4);
-      const z = -96 + Math.floor(i / 2) * 17;
-      const width = 7 + (i % 4) * 2;
-      const depth = 8 + (i % 3) * 2;
-      const height = 18 + ((i * 13) % 35);
-      const tower = new THREE.Mesh(
-        new THREE.BoxGeometry(width, height, depth),
-        skylineMats[i % skylineMats.length]
-      );
-      tower.position.set(x, height / 2, z);
-      tower.castShadow = true;
-      scene.add(tower);
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(width * 0.62, 1.1, depth * 0.62), skylineMats[i % skylineMats.length]);
-      roof.position.set(x, height + 0.55, z);
-      scene.add(roof);
-    }
+    // Skyline remplacée plus bas par des modèles architecturaux GLB réels.
 
     // Arrêts de bus urbains près du carrefour : abri, banc et panneau lumineux.
     const shelterMetal = new THREE.MeshStandardMaterial({ color: 0x25394f, metalness: 0.62, roughness: 0.38 });
@@ -558,12 +526,13 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const shopDoorMat = new THREE.MeshStandardMaterial({ color: 0x172b3d, metalness: 0.5, roughness: 0.35 });
     // Bibliothèque de bâtiments GLB réutilisés pour habiller les îlots de la ville.
     const cityArchitectureLoader = new GLTFLoader();
+    // Modèles architecturaux réalistes GLB, textures PBR intégrées, licence CC0.
     const architectureUrls = [
-      'https://cdn.mint.gg/owned-artifacts/7fb990653cda8d88b941cb30e03141b28e8fd1c90cceb10ab01399bfac90972a',
-      'https://cdn.mint.gg/owned-artifacts/b9e2049efd24e067cfa7aaedee54a0114889d118a834a927ffc0eca300619b9b',
-      'https://cdn.mint.gg/owned-artifacts/dfd0c5d6dc684b42bf181111962e4f791d7caebd12ac6ec6843167a7b465c888',
-      'https://cdn.mint.gg/owned-artifacts/7145cfefcea5448e0b982084d66776ac8f4704b14d091b013fff5e789a679ba0',
-      'https://cdn.mint.gg/owned-artifacts/006010616a753da774713f7eb674444193e9a8c7caa1f1e561b938ae40f63917'
+      'https://cdn.mint.gg/owned-artifacts/45dece1a5ddba598c2d931ff6c5715c9efe5457bd4642381aed5af4e02e15aed', // immeuble urbain
+      'https://cdn.mint.gg/owned-artifacts/7fb990653cda8d88b941cb30e03141b28e8fd1c90cceb10ab01399bfac90972a', // tour résidentielle
+      'https://cdn.mint.gg/owned-artifacts/e01d7a71c3c62bb2fc18bff17a46f7d195cec2bf17cc15c91a57b6727862d0e8', // maison moderne
+      'https://cdn.mint.gg/owned-artifacts/61aef18eefd4e33bc8fcfe9023b1a2b563d922c14047502a864a0b3ed21fe0b7', // maison urbaine
+      'https://cdn.mint.gg/owned-artifacts/8b0a4e08319811a8d17396c0420891046852d7bb605e7078a6977d13385f7ca3' // hôtel
     ];
     const architectureCache = new Map<string, Promise<THREE.Group>>();
     const getArchitecture = (url: string) => {
@@ -576,6 +545,15 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
       return pending;
     };
+    // Skyline lointaine : tours et immeubles issus des mêmes vrais modèles GLB.
+    for (let i = 0; i < 24; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const x = side * (104 + (i % 3) * 4);
+      const z = -96 + Math.floor(i / 2) * 17;
+      const modelIndex = i % 2;
+      loadCityBuilding(architectureUrls[modelIndex], x, z, 10 + (i % 3) * 2, 28 + ((i * 7) % 20), 10 + (i % 2) * 2, (i % 4) * Math.PI / 2);
+    }
+
     const loadCityBuilding = (url: string, x: number, z: number, width: number, height: number, depth: number, rotationY = 0) => {
       getArchitecture(url).then(source => {
         const model = source.clone(true);
@@ -2000,12 +1978,11 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         const transition = (cycleTime - 2280) / 120;
         daylight = transition * transition * (3 - 2 * transition);
       }
-      dayNightSky.lerpColors(skyNight, skyDay, daylight);
+      scene.background = dayNightSky.lerpColors(skyNight, skyDay, daylight);
       if (scene.fog instanceof THREE.Fog) scene.fog.color.copy(dayNightFog.lerpColors(fogNight, fogDay, daylight));
       hemi.intensity = THREE.MathUtils.lerp(0.38, 1.65, daylight);
       sun.intensity = THREE.MathUtils.lerp(0.18, 3.4, daylight);
       sun.position.set(-25, THREE.MathUtils.lerp(-18, 48, daylight), 20);
-      skyUniforms['sunPosition'].value.copy(sun.position);
       sun.color.setRGB(
         THREE.MathUtils.lerp(0.62, 1, daylight),
         THREE.MathUtils.lerp(0.68, 0.91, daylight),
