@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, Shield, CarFront, BriefcaseBusiness, Wallet, Users, Gamepad2, Menu, X, LogOut, UserRound, LockKeyhole, Activity, Ban, MessageSquareWarning } from 'lucide-react';
 import CityGame from './components/CityGame';
+import { adminRequest, type AdminOverview, type AdminPlayer, type AdminReport } from './lib/admin';
 import { isSupabaseConfigured, supabase, type PlayerProfile } from './lib/supabase';
 
 type AuthMode = 'login' | 'signup';
@@ -18,6 +19,15 @@ export default function App() {
   const [showAuth, setShowAuth] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [adminTab, setAdminTab] = useState('Vue générale');
+  const [adminOverview, setAdminOverview] = useState<AdminOverview | null>(null);
+  const [adminPlayers, setAdminPlayers] = useState<AdminPlayer[]>([]);
+  const [adminReports, setAdminReports] = useState<AdminReport[]>([]);
+  const [adminLoading, setAdminLoading] = useState(false);
+  const [adminError, setAdminError] = useState('');
+  const [moderationTarget, setModerationTarget] = useState('');
+  const [moderationAction, setModerationAction] = useState('warn');
+  const [moderationReason, setModerationReason] = useState('');
+  const [adminNotice, setAdminNotice] = useState('');
 
   useEffect(() => {
     if (!supabase) return;
@@ -34,6 +44,75 @@ export default function App() {
     };
     loadProfile();
   }, [session]);
+
+  useEffect(() => {
+    if (!isAdmin || !session?.access_token) return;
+    let active = true;
+    setAdminLoading(true);
+    setAdminError('');
+    const load = async () => {
+      try {
+        if (adminTab === 'Vue générale') {
+          const data = await adminRequest<AdminOverview>(session, '/admin/overview');
+          if (active) setAdminOverview(data);
+        } else if (adminTab === 'Joueurs' || adminTab === 'Modération') {
+          const data = await adminRequest<AdminPlayer[]>(session, '/admin/players');
+          if (active) {
+            setAdminPlayers(data);
+            if (!moderationTarget && data.length) setModerationTarget(data[0].id);
+          }
+        } else if (adminTab === 'Signalements') {
+          const data = await adminRequest<AdminReport[]>(session, '/admin/reports');
+          if (active) setAdminReports(data);
+        }
+      } catch (error) {
+        if (active) setAdminError(error instanceof Error ? error.message : 'Chargement administrateur impossible.');
+      } finally {
+        if (active) setAdminLoading(false);
+      }
+    };
+    load();
+    return () => { active = false; };
+  }, [isAdmin, session, adminTab]);
+
+  const submitModeration = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!session?.access_token || !moderationTarget || moderationReason.trim().length < 3) return;
+    setAdminLoading(true);
+    setAdminError('');
+    setAdminNotice('');
+    try {
+      await adminRequest(session, '/admin/moderation', 'POST', {
+        targetUserId: moderationTarget,
+        action: moderationAction,
+        reason: moderationReason.trim()
+      });
+      setAdminNotice('Action enregistrée dans le journal de modération. Elle n’applique pas encore de blocage en jeu.');
+      setModerationReason('');
+      const data = await adminRequest<AdminOverview>(session, '/admin/overview');
+      setAdminOverview(data);
+    } catch (error) {
+      setAdminError(error instanceof Error ? error.message : 'Action impossible.');
+    } finally {
+      setAdminLoading(false);
+    }
+  };
+
+  const updateReport = async (reportId: string, status: 'open' | 'reviewing' | 'closed') => {
+    if (!session?.access_token) return;
+    setAdminLoading(true);
+    setAdminError('');
+    try {
+      await adminRequest(session, '/admin/reports/update', 'POST', { reportId, status });
+      const data = await adminRequest<AdminReport[]>(session, '/admin/reports');
+      setAdminReports(data);
+      setAdminNotice('Statut du signalement mis à jour.');
+    } catch (error) {
+      setAdminError(error instanceof Error ? error.message : 'Mise à jour impossible.');
+    } finally {
+      setAdminLoading(false);
+    }
+  };
 
   const submitAuth = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -125,9 +204,35 @@ export default function App() {
 
       {isAdmin && <section className="admin-section">
         <div className="section-kicker">NEBULA STUDIO / STAFF</div><h2>ADMINISTRATION <em>AURA RP</em></h2>
-        <div className="admin-layout"><aside>{['Vue générale','Joueurs','Modération','Signalements','Paramètres'].map(t=><button className={adminTab===t?'selected':''} key={t} onClick={()=>setAdminTab(t)}>{t}</button>)}</aside>
-          <div className="admin-content"><div className="admin-welcome"><Shield/><div><b>{adminTab}</b><span>Console du personnel · Accès administrateur</span></div></div>
-            <div className="admin-cards"><div><Users/><b>Gestion des joueurs</b><small>Les outils de gestion seront connectés aux tables staff.</small></div><div><Ban/><b>Sanctions</b><small>Historique et outils de modération à venir.</small></div><div><MessageSquareWarning/><b>Signalements</b><small>Suivi des signalements de la communauté.</small></div><div><Activity/><b>État du projet</b><small>Prototype ville 3D disponible.</small></div></div>
+        <div className="admin-layout">
+          <aside>{['Vue générale','Joueurs','Modération','Signalements','Paramètres'].map(t=><button className={adminTab===t?'selected':''} key={t} onClick={()=>{setAdminTab(t);setAdminNotice('');}}>{t}</button>)}</aside>
+          <div className="admin-content">
+            <div className="admin-welcome"><Shield/><div><b>{adminTab}</b><span>Console du personnel · Accès administrateur vérifié côté serveur</span></div></div>
+            {adminLoading && <p className="admin-feedback">Chargement des données…</p>}
+            {adminError && <p className="admin-feedback error">{adminError}</p>}
+            {adminNotice && <p className="admin-feedback">{adminNotice}</p>}
+            {adminTab === 'Vue générale' && <div className="admin-cards">
+              <div><Users/><b>Comptes joueurs</b><strong>{adminOverview?.players_total ?? '—'}</strong><small>Profils enregistrés</small></div>
+              <div><Activity/><b>Joueurs en ligne</b><strong>Non disponible</strong><small>Le compteur de présence sera connecté ultérieurement.</small></div>
+              <div><MessageSquareWarning/><b>Signalements ouverts</b><strong>{adminOverview?.reports_open ?? '—'}</strong><small>{adminOverview?.reports_reviewing ?? 0} en cours d’examen</small></div>
+              <div><Ban/><b>Sanctions de bannissement</b><strong>{adminOverview?.bans_total ?? '—'}</strong><small>Entrées du journal, pas des blocages actifs.</small></div>
+            </div>}
+            {adminTab === 'Joueurs' && <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Pseudo</th><th>E-mail</th><th>Rôle</th><th>Niveau</th><th>Argent</th><th>Métier</th></tr></thead><tbody>
+              {adminPlayers.map(p=><tr key={p.id}><td>{p.username || 'Sans pseudo'}</td><td>{p.email}</td><td>{p.role}</td><td>{p.level ?? 1}</td><td>{p.cash ?? 0} $</td><td>{p.job || 'Aucun'}</td></tr>)}
+              {!adminPlayers.length && !adminLoading && <tr><td colSpan={6}>Aucun joueur à afficher.</td></tr>}
+            </tbody></table></div>}
+            {adminTab === 'Modération' && <form className="admin-form" onSubmit={submitModeration}>
+              <label>Joueur ciblé<select value={moderationTarget} onChange={e=>setModerationTarget(e.target.value)} required><option value="">Choisir un joueur</option>{adminPlayers.filter(p=>p.id!==session?.user?.id).map(p=><option key={p.id} value={p.id}>{p.username} — {p.email}</option>)}</select></label>
+              <label>Action<select value={moderationAction} onChange={e=>setModerationAction(e.target.value)}><option value="warn">Avertissement</option><option value="kick">Expulsion (journalisée)</option><option value="ban">Bannissement (journalisé)</option><option value="unban">Débannissement (journalisé)</option></select></label>
+              <label>Motif<textarea value={moderationReason} onChange={e=>setModerationReason(e.target.value)} minLength={3} maxLength={1000} required placeholder="Explique le motif de cette action…"/></label>
+              <button className="btn-primary" disabled={adminLoading || !moderationTarget}>ENREGISTRER L’ACTION</button>
+              <small>Attention : les actions sont inscrites dans l’historique. L’application effective des kicks et bannissements au serveur de jeu reste à développer.</small>
+            </form>}
+            {adminTab === 'Signalements' && <div className="admin-reports">
+              {adminReports.map(report=><article key={report.id}><div><b>{report.category} · {report.status}</b><small>Par {report.reporter_username || 'Joueur'} · Cible : {report.target_username || report.target_user_id}</small><p>{report.description}</p></div><div className="admin-report-actions"><button onClick={()=>updateReport(report.id,'reviewing')}>En cours</button><button onClick={()=>updateReport(report.id,'closed')}>Clôturer</button></div></article>)}
+              {!adminReports.length && !adminLoading && <p>Aucun signalement enregistré.</p>}
+            </div>}
+            {adminTab === 'Paramètres' && <p className="admin-feedback">Les paramètres serveur et les événements seront ajoutés dans une prochaine étape. Les données affichées ici proviennent des fonctions sécurisées Supabase.</p>}
           </div>
         </div>
       </section>}
