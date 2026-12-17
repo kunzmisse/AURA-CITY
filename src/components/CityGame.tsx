@@ -862,10 +862,19 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const missionComplete = document.getElementById('aura-mission-complete');
     const refreshMissionState = async () => {
       if (!supabase || !missionStatus) return;
-      const [{ data: mission }, { data: wallet }] = await Promise.all([
+      const [missionResult, walletResult] = await Promise.all([
         supabase.from('job_missions').select('mission_title,reward').eq('status','active').maybeSingle(),
         supabase.from('player_wallets').select('balance').maybeSingle()
       ]);
+      const setupError = missionResult.error || walletResult.error;
+      if (setupError) {
+        missionStatus.textContent = 'Missions non installées : exécute la migration Supabase 202612170004_aura_job_missions.sql.';
+        if (missionStart) missionStart.hidden = true;
+        if (missionComplete) missionComplete.hidden = true;
+        return;
+      }
+      const mission = missionResult.data;
+      const wallet = walletResult.data;
       missionStatus.textContent = mission
         ? `Mission en cours : ${mission.mission_title} · récompense ${mission.reward} AURA · portefeuille ${wallet?.balance ?? 0} AURA`
         : `Aucune mission en cours · portefeuille ${wallet?.balance ?? 0} AURA`;
