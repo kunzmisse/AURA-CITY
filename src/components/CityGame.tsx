@@ -58,6 +58,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       scene.add(dash);
     }
 
+    const buildingColliders: Array<{ minX: number; maxX: number; minZ: number; maxZ: number }> = [];
     const buildingMats = [0x243b59, 0x1b2d49, 0x30445e, 0x182941, 0x26344a].map(
       color => new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.15 })
     );
@@ -75,6 +76,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           buildingMats[Math.floor(Math.random() * buildingMats.length)]
         );
         building.position.set(bx, height / 2, bz);
+        buildingColliders.push({ minX: bx - width / 2 - 0.55, maxX: bx + width / 2 + 0.55, minZ: bz - depth / 2 - 0.55, maxZ: bz + depth / 2 + 0.55 });
         building.castShadow = true;
         building.receiveShadow = true;
         scene.add(building);
@@ -246,7 +248,13 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
       if (direction.lengthSq() > 0) {
         direction.normalize();
-        player.position.addScaledVector(direction, delta * (sprinting ? 12 : 7));
+        const distance = delta * (sprinting ? 12 : 7);
+        const nextX = player.position.x + direction.x * distance;
+        const nextZ = player.position.z + direction.z * distance;
+        const blockedX = buildingColliders.some(box => nextX > box.minX && nextX < box.maxX && player.position.z > box.minZ && player.position.z < box.maxZ);
+        const blockedZ = buildingColliders.some(box => player.position.x > box.minX && player.position.x < box.maxX && nextZ > box.minZ && nextZ < box.maxZ);
+        if (!blockedX) player.position.x = nextX;
+        if (!blockedZ) player.position.z = nextZ;
         player.rotation.y = Math.atan2(direction.x, direction.z);
       }
       verticalVelocity -= 18 * delta;
