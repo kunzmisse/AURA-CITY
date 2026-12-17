@@ -255,3 +255,8 @@
  .nav-links{display:none}
  .menu-toggle{display:block}
 }
+
+.dashboard-grid .showcase-checklist{grid-column:1/-1;min-height:150px}
+.dashboard-grid .showcase-checklist ul{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:900px){.dashboard-grid .showcase-checklist{grid-column:span 2}.dashboard-grid .showcase-checklist ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.dashboard-grid .showcase-checklist{grid-column:auto}.dashboard-grid .showcase-checklist ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
