@@ -7,6 +7,7 @@ type AuthData = { id: string; username: string };
 export class AuraRoom extends Room<WorldState> {
   maxClients = 64;
   private lastInput = new Map<string, number>();
+  private lastChat = new Map<string, number>();
 
   onCreate() {
     this.setState(new WorldState());
@@ -51,6 +52,7 @@ export class AuraRoom extends Room<WorldState> {
     if (player) this.broadcast("system", { text: player.username + " a quitté la ville." });
     this.state.players.delete(client.sessionId);
     this.lastInput.delete(client.sessionId);
+    this.lastChat.delete(client.sessionId);
   }
 
   private handleMove(client: Client, raw: unknown) {
@@ -73,9 +75,22 @@ export class AuraRoom extends Room<WorldState> {
   private handleChat(client: Client, raw: unknown) {
     const player = this.state.players.get(client.sessionId);
     if (!player || !raw || typeof raw !== "object") return;
-    const text = String((raw as { text?: unknown }).text ?? "").trim().slice(0, 180);
+    const now = Date.now();
+    const previous = this.lastChat.get(client.sessionId) ?? 0;
+    if (now - previous < 900) return;
+    this.lastChat.set(client.sessionId, now);
+    const text = String((raw as { text?: unknown }).text ?? "").replace(/[\\u0000-\\u001f\\u007f]/g, "").trim().slice(0, 180);
     if (!text) return;
-    this.broadcast("chat", { username: player.username, text, at: Date.now() });
+    // Chat de proximité : seuls les joueurs situés dans un rayon de 28 m reçoivent le message.
+    const radiusSquared = 28 * 28;
+    for (const [sessionId, recipient] of this.state.players) {
+      const dx = recipient.x - player.x;
+      const dz = recipient.z - player.z;
+      if (dx * dx + dz * dz <= radiusSquared) {
+        this.clients.find((candidate) => candidate.sessionId === sessionId)
+          ?.send("chat", { username: player.username, text, at: now });
+      }
+    }
   }
 
   private simulationStep() {
