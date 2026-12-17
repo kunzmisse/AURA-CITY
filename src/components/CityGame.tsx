@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { Client } from 'colyseus.js';
 
-type Props = { onExit: () => void };
+type Props = { onExit: () => void; accessToken: string; username: string };
 
-export default function CityGame({ onExit }: Props) {
+export default function CityGame({ onExit, accessToken, username }: Props) {
   const mountRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -106,6 +107,41 @@ export default function CityGame({ onExit }: Props) {
     scene.add(player);
 
     const keys: Record<string, boolean> = {};
+    let room: any = null;
+    let networkStatus = 'Connexion au monde...';
+    const remotePlayers = new Map<string, THREE.Mesh>();
+    const serverUrl = (import.meta.env.VITE_GAME_SERVER_URL as string | undefined) || 'ws://localhost:2567';
+    const network = new Client(serverUrl);
+    network.joinOrCreate('aura_city', { token: accessToken }).then(joined => {
+      room = joined;
+      networkStatus = 'Connecté à AURA City';
+      joined.state.players.onAdd((remote: any, sessionId: string) => {
+        if (sessionId === joined.sessionId) return;
+        const mesh = new THREE.Mesh(
+          new THREE.CapsuleGeometry(0.42, 0.85, 5, 10),
+          new THREE.MeshStandardMaterial({ color: 0xffb84a })
+        );
+        mesh.castShadow = true;
+        scene.add(mesh);
+        remotePlayers.set(sessionId, mesh);
+        remote.onChange(() => {
+          mesh.position.set(remote.x, 1.05, remote.z);
+          mesh.rotation.y = remote.rotation;
+        });
+      });
+      joined.state.players.onRemove((_remote: any, sessionId: string) => {
+        const mesh = remotePlayers.get(sessionId);
+        if (mesh) {
+          scene.remove(mesh);
+          (mesh.geometry as THREE.BufferGeometry).dispose();
+          (mesh.material as THREE.Material).dispose();
+          remotePlayers.delete(sessionId);
+        }
+      });
+    }).catch((error: unknown) => {
+      networkStatus = 'Mode local — serveur multijoueur indisponible';
+      console.error('AURA multiplayer connection failed', error);
+    });
     const onKeyDown = (e: KeyboardEvent) => { keys[e.key.toLowerCase()] = true; };
     const onKeyUp = (e: KeyboardEvent) => { keys[e.key.toLowerCase()] = false; };
     window.addEventListener('keydown', onKeyDown);
@@ -128,6 +164,7 @@ export default function CityGame({ onExit }: Props) {
 
     const clock = new THREE.Clock();
     let frame = 0;
+    let lastNetworkUpdate = 0;
     const animate = () => {
       frame = requestAnimationFrame(animate);
       const delta = Math.min(clock.getDelta(), 0.05);
@@ -141,6 +178,13 @@ export default function CityGame({ onExit }: Props) {
       }
       player.position.x = THREE.MathUtils.clamp(player.position.x, -100, 100);
       player.position.z = THREE.MathUtils.clamp(player.position.z, -100, 100);
+      if (room && performance.now() - lastNetworkUpdate > 50) {
+        lastNetworkUpdate = performance.now();
+        room.send('move', {
+          x: player.position.x, z: player.position.z,
+          rotation: player.rotation.y, moving: direction.lengthSq() > 0
+        });
+      }
       const target = new THREE.Vector3(player.position.x, 3.2, player.position.z + 7);
       camera.position.lerp(target, 1 - Math.pow(0.001, delta));
       camera.lookAt(player.position.x, 1.2, player.position.z);
@@ -169,6 +213,8 @@ export default function CityGame({ onExit }: Props) {
           materials.forEach(m => m.dispose());
         }
       });
+      room?.leave();
+      remotePlayers.forEach(mesh => { scene.remove(mesh); mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); });
       renderer.dispose();
       renderer.domElement.remove();
     };
@@ -179,7 +225,7 @@ export default function CityGame({ onExit }: Props) {
       <div><strong>AURA <span>RP</span></strong><small>VILLE LIBRE · PROTOTYPE</small></div>
       <button className="hud-exit" onClick={onExit}>QUITTER</button>
     </div>
-    <div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD ou flèches directionnelles</span></div>
+    <div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD ou flèches directionnelles</span><small>{username} · {networkStatus}</small></div>
     <div className="touch-pad">
       <button id="move-forward">▲</button>
       <div><button id="move-left">◀</button><button id="move-back">▼</button><button id="move-right">▶</button></div>
