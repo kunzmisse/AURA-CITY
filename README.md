@@ -37,7 +37,7 @@ Variables d'environnement à définir dans Render :
 
 Utiliser uniquement la clé publishable (ou anon legacy) côté navigateur. Ne jamais mettre la clé `service_role` dans le frontend, GitHub ou Render comme variable VITE_.
 
-L'adresse `kunz_misse@yahoo.com` reçoit le rôle admin lors de la création de son profil par le trigger SQL. Le compte doit s'inscrire avec cette adresse et confirmer son e-mail si la confirmation est activée. Si ce compte existe déjà avant l'installation du trigger, il faudra attribuer son rôle depuis le SQL Editor après vérification de propriété.
+Tous les nouveaux comptes reçoivent le rôle `player` par défaut. Après inscription et vérification manuelle de la propriété du compte fondateur, attribuer le rôle administrateur une seule fois depuis le SQL Editor : `update public.profiles set role = 'admin' where lower(email) = lower('ADRESSE_FONDATRICE_VERIFIEE');`. Ne jamais confier cette opération au frontend ni baser l'autorisation sur une adresse simplement saisie.
 
 ## Déploiement Render
 
