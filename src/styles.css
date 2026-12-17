@@ -17,3 +17,5 @@
 
 /* AURA RP — commandes de conduite */
 .touch-pad #aura-vehicle-toggle{font-size:10px;min-width:76px;white-space:nowrap;background:#064b75e8;border-color:#00c8ff}.game-minimap{pointer-events:none}
+
+.aura-speedometer{position:absolute;z-index:2;right:22px;bottom:22px;padding:12px 16px;min-width:105px;text-align:center;background:#06101dcc;border:1px solid #42caff88;color:#dff7ff;font:800 13px 'Barlow Condensed';letter-spacing:1.5px;border-radius:4px}@media(max-width:850px){.aura-speedometer{right:12px;top:82px;bottom:auto}}
