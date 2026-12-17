@@ -38,6 +38,7 @@ export default function App() {
   const [lastName, setLastName] = useState('');
   const [skinTone, setSkinTone] = useState('#d7a47b');
   const [outfitColor, setOutfitColor] = useState('#168bff');
+  const [hairStyle, setHairStyle] = useState('short');
   const isAdmin = profile?.role === 'admin';
   const displayName = profile?.username || session?.user?.email?.split('@')[0] || 'Visiteur';
 
@@ -158,7 +159,7 @@ export default function App() {
         user_id: session.user.id,
         first_name: firstName.trim(),
         last_name: lastName.trim(),
-        appearance: { skinTone, outfitColor, hair: 'short' }
+        appearance: { skinTone, outfitColor, hair: hairStyle }
       }).select('id, first_name, last_name, appearance, created_at').single();
       if (error) throw error;
       const created = data as Character;
@@ -324,6 +325,7 @@ export default function App() {
           <label>PRÉNOM<input value={firstName} onChange={e=>setFirstName(e.target.value)} minLength={2} maxLength={32} placeholder="Ex. Alex" required/></label>
           <label>NOM<input value={lastName} onChange={e=>setLastName(e.target.value)} minLength={2} maxLength={32} placeholder="Ex. Martin" required/></label>
           <label>TEINTE DE PEAU<select value={skinTone} onChange={e=>setSkinTone(e.target.value)}><option value="#f1c7a5">Clair</option><option value="#d7a47b">Méditerranéen</option><option value="#a96f4d">Mat</option><option value="#70452f">Foncé</option></select></label>
+          <label>COIFFURE<select value={hairStyle} onChange={e=>setHairStyle(e.target.value)}><option value="short">Courte</option><option value="long">Longue</option><option value="curly">Bouclée</option><option value="shaved">Rasée</option></select></label>
           <label>COULEUR DE TENUE<select value={outfitColor} onChange={e=>setOutfitColor(e.target.value)}><option value="#168bff">Bleu AURA</option><option value="#222b3a">Noir</option><option value="#e7eaf0">Blanc</option><option value="#b83245">Rouge</option><option value="#25865a">Vert</option></select></label>
           <button className="btn-primary btn-large full" disabled={characterLoading}>{characterLoading ? 'ENREGISTREMENT…' : 'CRÉER ET ENTRER EN VILLE'} <ArrowRight/></button>
         </form>
