@@ -285,7 +285,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
     }
 
-    const lineMat = new THREE.MeshBasicMaterial({ color: 0x42caff });
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0xd5c8a9 });
     for (let z = -95; z <= 95; z += 12) {
       const dash = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.025, 5), lineMat);
       dash.position.set(0, 0.06, z);
@@ -332,8 +332,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     });
 
     // Repères urbains : station-service et bâtiment municipal, construits avec géométries partagées.
-    const civicBlue = new THREE.MeshStandardMaterial({ color: 0x126fc0, roughness: 0.62, metalness: 0.12 });
-    const civicGlass = new THREE.MeshStandardMaterial({ color: 0x1b5674, emissive: 0x092a43, emissiveIntensity: 0.32, metalness: 0.25, roughness: 0.25 });
+    const civicBlue = new THREE.MeshStandardMaterial({ color: 0x9a6246, roughness: 0.78, metalness: 0.04 });
+    const civicGlass = new THREE.MeshStandardMaterial({ color: 0x526b69, emissive: 0x080d0c, emissiveIntensity: 0.04, metalness: 0.12, roughness: 0.32 });
     const civicWhite = new THREE.MeshStandardMaterial({ color: 0xc9d9e8, roughness: 0.8 });
     const civicDark = new THREE.MeshStandardMaterial({ color: 0x14283b, roughness: 0.7 });
     const addBox = (w: number, h: number, d: number, material: THREE.Material, x: number, y: number, z: number) => {
@@ -383,18 +383,18 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const balconyGlassMat = new THREE.MeshStandardMaterial({ color: 0x8db8c1, roughness: 0.22, metalness: 0.25, transparent: true, opacity: 0.72 });
     const acUnitMat = new THREE.MeshStandardMaterial({ color: 0x68747a, roughness: 0.75, metalness: 0.25 });
     const windowMat = new THREE.MeshStandardMaterial({
-      color: 0x7edcff, emissive: 0x1678aa, emissiveIntensity: 0.48,
-      metalness: 0.25, roughness: 0.3
+      color: 0x9aaba9, emissive: 0x171d1a, emissiveIntensity: 0.06,
+      metalness: 0.12, roughness: 0.42
     });
     const frameMat = new THREE.MeshStandardMaterial({ color: 0x101c2c, metalness: 0.45, roughness: 0.5 });
-    const shopPalette = [0x087bff, 0x00a98f, 0xd18a35, 0x9b59d0, 0x18a5bd];
+    const shopPalette = [0xa6533b, 0x657b52, 0xc18a45, 0x76645b, 0x547b78];
     const shopAwningMats = shopPalette.map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.62 }));
     const shopSignMats = shopPalette.map(color => new THREE.MeshStandardMaterial({
       color, emissive: color, emissiveIntensity: 0.28
     }));
     const shopGlass = new THREE.MeshStandardMaterial({
-      color: 0x183e58, emissive: 0x092a43, emissiveIntensity: 0.35,
-      metalness: 0.28, roughness: 0.22, transparent: true, opacity: 0.92
+      color: 0x536b6b, emissive: 0x080d0c, emissiveIntensity: 0.04,
+      metalness: 0.12, roughness: 0.3, transparent: true, opacity: 0.88
     });
     const shopDoorMat = new THREE.MeshStandardMaterial({ color: 0x172b3d, metalness: 0.5, roughness: 0.35 });
     for (let x = -5; x <= 5; x++) {
