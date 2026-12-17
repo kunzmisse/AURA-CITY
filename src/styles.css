@@ -136,5 +136,4 @@
 .weapon-reload{width:100%;padding:11px;background:#a8792b;border:1px solid #f1cf7a;border-radius:6px;color:#fff;font-size:11px;font-weight:900;letter-spacing:1px}
 .weapon-reload:disabled{opacity:.4}
 .aura-ammo-hud{position:absolute;z-index:8;right:20px;bottom:95px;padding:10px 13px;background:#101a25d9;border:1px solid #8399a8;border-radius:6px;color:#f7e1a1;font-size:11px;font-weight:900;letter-spacing:.8px;text-shadow:0 1px 3px #000;pointer-events:none}
-# auras{display:none}
 @media(max-width:700px){.aura-weapon-panel{top:72px;right:10px;width:min(320px,calc(100vw - 20px));padding:12px}.aura-ammo-hud{right:12px;bottom:164px;font-size:9px;padding:8px}.touch-actions #aura-fire{background:#a52d2d;border:1px solid #ffaaa0;color:#fff;font-weight:900}}
