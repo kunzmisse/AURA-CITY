@@ -18,6 +18,7 @@ export default function App() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [onlinePlayers, setOnlinePlayers] = useState(0);
   const [activePage, setActivePage] = useState<SitePage>('home');
   const [showAuth, setShowAuth] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
@@ -49,6 +50,26 @@ export default function App() {
   const [shoeColor, setShoeColor] = useState('#111827');
   const isAdmin = profile?.role === 'admin';
   const displayName = profile?.username || session?.user?.email?.split('@')[0] || 'Visiteur';
+
+  useEffect(() => {
+    const configuredUrl = (import.meta.env.VITE_GAME_SERVER_URL as string | undefined) || 'ws://localhost:2567';
+    let active = true;
+    const loadOnline = async () => {
+      try {
+        const endpoint = new URL(configuredUrl);
+        endpoint.protocol = endpoint.protocol === 'wss:' ? 'https:' : 'http:';
+        endpoint.pathname = '/online';
+        endpoint.search = '';
+        const response = await fetch(endpoint.toString(), { cache: 'no-store' });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (active && Number.isFinite(Number(data.online))) setOnlinePlayers(Math.max(0, Number(data.online)));
+      } catch { /* Le compteur reste à zéro si le serveur est indisponible. */ }
+    };
+    loadOnline();
+    const timer = window.setInterval(loadOnline, 10000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, []);
 
   useEffect(() => {
     if (!supabase) return;
@@ -239,6 +260,7 @@ export default function App() {
       <div className="nav-actions">
         {session ? <><span className="nav-user"><UserRound size={15}/>{displayName}</span>{isAdmin && <a className="btn-ghost admin-shortcut" href="#admin"><Shield size={15}/> ADMIN</a>}<button className="btn-ghost" onClick={signOut}><LogOut size={15}/> Sortir</button></> :
           <button className="btn-ghost" onClick={() => {setAuthMode('login');setShowAuth(true);}}>Connexion</button>}
+        <span className="nav-online" style={{display:"inline-flex",alignItems:"center",gap:6,fontSize:11,fontWeight:700,color:"#a8f0c2",whiteSpace:"nowrap"}}><i style={{width:7,height:7,borderRadius:"50%",background:"#35d477",display:"inline-block"}}/> {onlinePlayers} EN LIGNE</span>
         <button className="btn-primary nav-play" onClick={() => session ? openCharacterSelect() : setShowAuth(true)}>JOUER <ArrowRight size={16}/></button>
       </div>
       <button className="menu-toggle" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Menu">{mobileMenu ? <X/> : <Menu/>}</button>
