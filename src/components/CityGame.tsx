@@ -606,7 +606,6 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     // Modèle humain réaliste CC0 (GLB texturé). Le groupe joueur reste la racine
     // afin de conserver les déplacements, la caméra et la synchronisation réseau.
     const humanModelLoader = new GLTFLoader();
-    let realisticHumanReady = false;
     humanModelLoader.load(
       'https://cdn.mint.gg/owned-artifacts/66a66d41a30b6a5bd779dc4ee29fdd227531e837ae01ad8a8e3ba9b9f8fb3c6b',
       (gltf) => {
@@ -629,7 +628,6 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         const localHuman = humanModel.clone(true);
         localHuman.name = 'aura-realistic-human';
         player.add(localHuman);
-        realisticHumanReady = true;
 
         // Les joueurs déjà connectés reçoivent aussi le vrai modèle.
         remotePlayers.forEach((remoteAvatar) => {
