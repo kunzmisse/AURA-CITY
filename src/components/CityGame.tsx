@@ -120,6 +120,48 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
     }
 
+    // Arrêts de bus urbains près du carrefour : abri, banc et panneau lumineux.
+    const shelterMetal = new THREE.MeshStandardMaterial({ color: 0x25394f, metalness: 0.62, roughness: 0.38 });
+    const shelterGlass = new THREE.MeshStandardMaterial({ color: 0x75c9e8, transparent: true, opacity: 0.22, roughness: 0.18 });
+    const stopSignMat = new THREE.MeshStandardMaterial({ color: 0x087bff, emissive: 0x064c9b, emissiveIntensity: 0.45 });
+    for (const z of [-18, 18]) {
+      const x = 10.1;
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.16, 1.8), shelterMetal);
+      roof.position.set(x, 2.55, z);
+      scene.add(roof);
+      for (const offset of [-1.4, 1.4]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.45, 0.1), shelterMetal);
+        post.position.set(x + offset, 1.25, z);
+        scene.add(post);
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.8, 1.55), shelterGlass);
+        panel.position.set(x + offset * 0.92, 1.35, z);
+        scene.add(panel);
+      }
+      const bench = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.14, 0.42), benchMat);
+      bench.position.set(x, 0.62, z);
+      scene.add(bench);
+      const signPost = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 2.2, 7), poleMat);
+      signPost.position.set(x + 2.05, 1.1, z);
+      scene.add(signPost);
+      const signBoard = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.82, 0.12), stopSignMat);
+      signBoard.position.set(x + 2.05, 2.05, z);
+      scene.add(signBoard);
+    }
+
+    // Bornes lumineuses et jardinières pour habiller le terre-plein du carrefour.
+    const planterMat = new THREE.MeshStandardMaterial({ color: 0x344c50, roughness: 0.92 });
+    const flowerMat = new THREE.MeshStandardMaterial({ color: 0x2d8d69, roughness: 1 });
+    for (const z of [-5.8, 5.8]) {
+      for (const x of [-7.4, 7.4]) {
+        const planter = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.48, 0.8), planterMat);
+        planter.position.set(x, 0.24, z);
+        scene.add(planter);
+        const shrub = new THREE.Mesh(new THREE.SphereGeometry(0.46, 8, 6), flowerMat);
+        shrub.position.set(x, 0.72, z);
+        scene.add(shrub);
+      }
+    }
+
     const lineMat = new THREE.MeshBasicMaterial({ color: 0x42caff });
     for (let z = -95; z <= 95; z += 12) {
       const dash = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.025, 5), lineMat);
