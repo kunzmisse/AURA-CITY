@@ -161,7 +161,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.13, 0.06), headLampMat);
       lamp.position.set(side * 0.58, 0.78, 1.82); vehicle.add(lamp);
     }
-    vehicle.position.set(4, 0, 4);
+    vehicle.position.set(3, 0, 3);
     scene.add(vehicle);
     let driving = false;
     let vehicleSpeed = 0;
