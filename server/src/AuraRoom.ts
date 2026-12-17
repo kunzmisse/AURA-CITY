@@ -40,6 +40,9 @@ export class AuraRoom extends Room<WorldState> {
     player.pantsColor = color(appearance?.pantsColor, player.pantsColor);
     player.shoeColor = color(appearance?.shoeColor, player.shoeColor);
     player.hairColor = color(appearance?.hairColor, player.hairColor);
+    player.gender = appearance?.gender === "female" ? "female" : "male";
+    const age = Number(appearance?.age);
+    player.age = Number.isFinite(age) ? Math.max(18, Math.min(80, Math.round(age))) : 25;
     player.x = (Math.random() - 0.5) * 8;
     player.z = (Math.random() - 0.5) * 8;
     this.state.players.set(client.sessionId, player);
@@ -58,7 +61,7 @@ export class AuraRoom extends Room<WorldState> {
   private handleMove(client: Client, raw: unknown) {
     const player = this.state.players.get(client.sessionId);
     if (!player || !raw || typeof raw !== "object") return;
-    const input = raw as { x?: number; z?: number; rotation?: number; moving?: boolean };
+    const input = raw as { x?: number; z?: number; rotation?: number; moving?: boolean; running?: boolean };
     const now = Date.now();
     const previous = this.lastInput.get(client.sessionId) ?? 0;
     if (now - previous < 35) return;
@@ -70,6 +73,7 @@ export class AuraRoom extends Room<WorldState> {
     player.z = Math.max(-100, Math.min(100, z));
     player.rotation = Math.max(-Math.PI, Math.min(Math.PI, rotation));
     player.moving = Boolean(input.moving);
+    player.running = Boolean(input.running) && player.moving;
   }
 
   private handleChat(client: Client, raw: unknown) {
