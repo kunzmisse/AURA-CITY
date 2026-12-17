@@ -9,6 +9,11 @@ export class PlayerState extends Schema {
   @type("number") rotation = 0;
   @type("boolean") moving = false;
   @type("string") vehicleId = "";
+  @type("string") skinTone = "#c88962";
+  @type("string") outfitColor = "#263b58";
+  @type("string") pantsColor = "#202a3a";
+  @type("string") shoeColor = "#f1f1ed";
+  @type("string") hairColor = "#29202a";
 }
 export class WorldState extends Schema {
   @type({ map: PlayerState }) players = new MapSchema<PlayerState>();
