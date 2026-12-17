@@ -1347,6 +1347,13 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const network = new Client(serverUrl);
     network.joinOrCreate('aura_city', { token: accessToken, appearance }).then((joined: any) => {
       room = joined;
+      joined.onLeave((code: number) => {
+        setNetworkStatus(`Déconnecté du monde · code ${code}`);
+        cleanupVoice();
+      });
+      joined.onError((code: number, message: string) => {
+        setNetworkStatus(`Erreur multijoueur · ${message || code}`);
+      });
       const voiceButton = document.getElementById('aura-voice-button') as HTMLButtonElement | null;
       const setVoiceLabel = (label: string, active = false) => { if (voiceButton) { voiceButton.textContent = label; voiceButton.classList.toggle('is-talking', active); } };
       const sendSignal = (target: string, signal: unknown) => joined.send('voice-signal', { target, signal });
@@ -1389,8 +1396,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           if (joined.sessionId.localeCompare(sessionId) < 0 && !voicePeers.has(sessionId)) void sendOffer(sessionId).catch(error => console.warn('AURA voice offer failed', error));
         });
       };
+      let voicePointerHeld = false;
       const startTalking = async (event: Event) => {
         event.preventDefault();
+        voicePointerHeld = true;
         if (event instanceof PointerEvent) voiceButton?.setPointerCapture(event.pointerId);
         if (!localVoiceStream) {
           if (!navigator.mediaDevices?.getUserMedia) { setVoiceLabel('Micro indisponible'); return; }
@@ -1398,10 +1407,21 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           catch { setVoiceLabel('Autorise le micro'); return; }
           voicePeers.forEach(peer => { const sender = peer.getSenders().find(item => item.track?.kind === 'audio') || peer.getTransceivers().find(item => item.receiver.track.kind === 'audio')?.sender; if (sender) localVoiceStream!.getAudioTracks().forEach(track => { void sender.replaceTrack(track); }); });
         }
-        localVoiceStream.getAudioTracks().forEach(track => { track.enabled = true; });
-        setVoiceLabel('🎙 VOUS PARLEZ · RELÂCHER POUR COUPER', true); syncVoicePeers();
+        // getUserMedia peut répondre après le pointerup : ne jamais laisser le micro
+        // actif si le joueur a déjà relâché le bouton pendant la demande d'autorisation.
+        localVoiceStream.getAudioTracks().forEach(track => { track.enabled = voicePointerHeld; });
+        if (voicePointerHeld) {
+          setVoiceLabel('🎙 VOUS PARLEZ · RELÂCHER POUR COUPER', true);
+          syncVoicePeers();
+        } else {
+          setVoiceLabel('🎙 MAINTENIR POUR PARLER');
+        }
       };
-      const stopTalking = () => { localVoiceStream?.getAudioTracks().forEach(track => { track.enabled = false; }); setVoiceLabel('🎙 MAINTENIR POUR PARLER'); };
+      const stopTalking = () => {
+        voicePointerHeld = false;
+        localVoiceStream?.getAudioTracks().forEach(track => { track.enabled = false; });
+        setVoiceLabel('🎙 MAINTENIR POUR PARLER');
+      };
       voiceButton?.addEventListener('pointerdown', startTalking); voiceButton?.addEventListener('pointerup', stopTalking);
       voiceButton?.addEventListener('pointercancel', stopTalking); window.addEventListener('pointerup', stopTalking);
       cleanupVoice = () => { voiceButton?.removeEventListener('pointerdown', startTalking); voiceButton?.removeEventListener('pointerup', stopTalking); voiceButton?.removeEventListener('pointercancel', stopTalking); window.removeEventListener('pointerup', stopTalking); voicePeers.forEach((_peer, id) => closeVoicePeer(id)); localVoiceStream?.getTracks().forEach(track => track.stop()); };
