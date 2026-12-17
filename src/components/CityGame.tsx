@@ -1161,6 +1161,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       };
       const startTalking = async (event: Event) => {
         event.preventDefault();
+        if (event instanceof PointerEvent) voiceButton?.setPointerCapture(event.pointerId);
         if (!localVoiceStream) {
           if (!navigator.mediaDevices?.getUserMedia) { setVoiceLabel('Micro indisponible'); return; }
           try { localVoiceStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }); }
@@ -1173,8 +1174,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       };
       const stopTalking = () => { localVoiceStream?.getAudioTracks().forEach(track => { track.enabled = false; }); setVoiceLabel('🎙 MAINTENIR POUR PARLER'); };
       voiceButton?.addEventListener('pointerdown', startTalking); voiceButton?.addEventListener('pointerup', stopTalking);
-      voiceButton?.addEventListener('pointercancel', stopTalking); voiceButton?.addEventListener('pointerleave', stopTalking); window.addEventListener('pointerup', stopTalking);
-      cleanupVoice = () => { voiceButton?.removeEventListener('pointerdown', startTalking); voiceButton?.removeEventListener('pointerup', stopTalking); voiceButton?.removeEventListener('pointercancel', stopTalking); voiceButton?.removeEventListener('pointerleave', stopTalking); window.removeEventListener('pointerup', stopTalking); voicePeers.forEach((_peer, id) => closeVoicePeer(id)); localVoiceStream?.getTracks().forEach(track => track.stop()); };
+      voiceButton?.addEventListener('pointercancel', stopTalking); window.addEventListener('pointerup', stopTalking);
+      cleanupVoice = () => { voiceButton?.removeEventListener('pointerdown', startTalking); voiceButton?.removeEventListener('pointerup', stopTalking); voiceButton?.removeEventListener('pointercancel', stopTalking); window.removeEventListener('pointerup', stopTalking); voicePeers.forEach((_peer, id) => closeVoicePeer(id)); localVoiceStream?.getTracks().forEach(track => track.stop()); };
       setNetworkStatus(`Connecté · ${joined.state.players.size} joueur(s)`);
       joined.onMessage('chat', (message: { username?: string; text?: string }) => {
         addChatLine(message.username || 'Joueur', message.text || '');
