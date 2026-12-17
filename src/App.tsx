@@ -5,6 +5,7 @@ import { adminRequest, type AdminOverview, type AdminPlayer, type AdminReport } 
 import { isSupabaseConfigured, supabase, type PlayerProfile } from './lib/supabase';
 
 type AuthMode = 'login' | 'signup';
+type Character = { id: string; first_name: string; last_name: string; appearance: Record<string, unknown>; created_at: string };
 
 export default function App() {
   const [session, setSession] = useState<any>(null);
@@ -28,6 +29,15 @@ export default function App() {
   const [moderationAction, setModerationAction] = useState('warn');
   const [moderationReason, setModerationReason] = useState('');
   const [adminNotice, setAdminNotice] = useState('');
+  const [characters, setCharacters] = useState<Character[]>([]);
+  const [selectedCharacter, setSelectedCharacter] = useState<Character | null>(null);
+  const [showCharacter, setShowCharacter] = useState(false);
+  const [characterLoading, setCharacterLoading] = useState(false);
+  const [characterError, setCharacterError] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [skinTone, setSkinTone] = useState('#d7a47b');
+  const [outfitColor, setOutfitColor] = useState('#168bff');
   const isAdmin = profile?.role === 'admin';
   const displayName = profile?.username || session?.user?.email?.split('@')[0] || 'Visiteur';
 
@@ -116,6 +126,61 @@ export default function App() {
     }
   };
 
+  const openCharacterSelect = async () => {
+    if (!supabase || !session?.user) { setShowAuth(true); return; }
+    setCharacterLoading(true);
+    setCharacterError('');
+    try {
+      const { data, error } = await supabase.from('characters')
+        .select('id, first_name, last_name, appearance, created_at')
+        .eq('user_id', session.user.id)
+        .order('created_at', { ascending: true });
+      if (error) throw error;
+      const owned = (data || []) as Character[];
+      setCharacters(owned);
+      setSelectedCharacter(owned[0] || null);
+      setShowCharacter(true);
+    } catch (error) {
+      setCharacterError(error instanceof Error ? error.message : 'Impossible de charger les personnages.');
+      setShowCharacter(true);
+    } finally {
+      setCharacterLoading(false);
+    }
+  };
+
+  const createCharacter = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!supabase || !session?.user) return;
+    setCharacterLoading(true);
+    setCharacterError('');
+    try {
+      const { data, error } = await supabase.from('characters').insert({
+        user_id: session.user.id,
+        first_name: firstName.trim(),
+        last_name: lastName.trim(),
+        appearance: { skinTone, outfitColor, hair: 'short' }
+      }).select('id, first_name, last_name, appearance, created_at').single();
+      if (error) throw error;
+      const created = data as Character;
+      setCharacters(previous => [...previous, created]);
+      setSelectedCharacter(created);
+      setFirstName('');
+      setLastName('');
+      setShowCharacter(false);
+      setPlaying(true);
+    } catch (error) {
+      setCharacterError(error instanceof Error ? error.message : 'Création du personnage impossible.');
+    } finally {
+      setCharacterLoading(false);
+    }
+  };
+
+  const enterWithCharacter = () => {
+    if (!selectedCharacter) return;
+    setShowCharacter(false);
+    setPlaying(true);
+  };
+
   const submitAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!supabase) { setMessage('La connexion Supabase sera active après configuration des variables Render.'); return; }
@@ -140,7 +205,7 @@ export default function App() {
 
   const signOut = async () => { await supabase?.auth.signOut(); setPlaying(false); setProfile(null); };
 
-  if (playing) return <CityGame onExit={() => setPlaying(false)} accessToken={session?.access_token ?? ''} username={displayName} />;
+  if (playing) return <CityGame onExit={() => setPlaying(false)} accessToken={session?.access_token ?? ''} username={selectedCharacter ? selectedCharacter.first_name + ' ' + selectedCharacter.last_name : displayName} />;
 
   return <div className="app">
     <header className="top-nav">
@@ -153,7 +218,7 @@ export default function App() {
       <div className="nav-actions">
         {session ? <><span className="nav-user"><UserRound size={15}/>{displayName}</span><button className="btn-ghost" onClick={signOut}><LogOut size={15}/> Sortir</button></> :
           <button className="btn-ghost" onClick={() => {setAuthMode('login');setShowAuth(true);}}>Connexion</button>}
-        <button className="btn-primary nav-play" onClick={() => session ? setPlaying(true) : setShowAuth(true)}>JOUER <ArrowRight size={16}/></button>
+        <button className="btn-primary nav-play" onClick={() => session ? openCharacterSelect() : setShowAuth(true)}>JOUER <ArrowRight size={16}/></button>
       </div>
       <button className="menu-toggle" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Menu">{mobileMenu ? <X/> : <Menu/>}</button>
     </header>
@@ -239,7 +304,32 @@ export default function App() {
 
     <footer><a className="brand" href="#home"><span className="brand-mark">A</span><span>AURA <b>RP</b><small>BY NEBULA STUDIO</small></span></a><span>© 2026 AURA RP — by Nebula Studio</span><span>UN UNIVERS, TA LÉGENDE.</span></footer>
 
-    {showAuth && <div className="modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setShowAuth(false);}}>
+    {showCharacter && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowCharacter(false); }}>
+      <div className="auth-modal character-modal">
+        <button className="modal-close" onClick={() => setShowCharacter(false)}><X/></button>
+        <div className="section-kicker">AURA CITY / PERSONNAGE</div>
+        <h2>TON <em>IDENTITÉ</em></h2>
+        {characterError && <p className="form-message">{characterError}</p>}
+        {characters.length > 0 && <div className="character-list">
+          <b>TES PERSONNAGES</b>
+          {characters.map(character => <button type="button" key={character.id} className={selectedCharacter?.id === character.id ? 'character-choice active' : 'character-choice'} onClick={() => setSelectedCharacter(character)}>
+            <span className="character-avatar" style={{ background: String(character.appearance?.outfitColor || '#168bff') }}>{character.first_name.slice(0,1).toUpperCase()}</span>
+            <span><strong>{character.first_name} {character.last_name}</strong><small>Personnage sauvegardé</small></span>
+            {selectedCharacter?.id === character.id && <Shield size={17}/>}
+          </button>)}
+          <button className="btn-primary btn-large full" onClick={enterWithCharacter}>ENTRER AVEC CE PERSONNAGE <ArrowRight/></button>
+        </div>}
+        <form onSubmit={createCharacter} className="character-create-form">
+          <b>{characters.length ? 'OU CRÉER UN AUTRE PERSONNAGE' : 'CRÉER TON PREMIER PERSONNAGE'}</b>
+          <label>PRÉNOM<input value={firstName} onChange={e=>setFirstName(e.target.value)} minLength={2} maxLength={32} placeholder="Ex. Alex" required/></label>
+          <label>NOM<input value={lastName} onChange={e=>setLastName(e.target.value)} minLength={2} maxLength={32} placeholder="Ex. Martin" required/></label>
+          <label>TEINTE DE PEAU<select value={skinTone} onChange={e=>setSkinTone(e.target.value)}><option value="#f1c7a5">Clair</option><option value="#d7a47b">Méditerranéen</option><option value="#a96f4d">Mat</option><option value="#70452f">Foncé</option></select></label>
+          <label>COULEUR DE TENUE<select value={outfitColor} onChange={e=>setOutfitColor(e.target.value)}><option value="#168bff">Bleu AURA</option><option value="#222b3a">Noir</option><option value="#e7eaf0">Blanc</option><option value="#b83245">Rouge</option><option value="#25865a">Vert</option></select></label>
+          <button className="btn-primary btn-large full" disabled={characterLoading}>{characterLoading ? 'ENREGISTREMENT…' : 'CRÉER ET ENTRER EN VILLE'} <ArrowRight/></button>
+        </form>
+      </div>
+    </div>}
+\n    {showAuth && <div className="modal-backdrop" onMouseDown={e => {if(e.target===e.currentTarget)setShowAuth(false);}}>
       <div className="auth-modal"><button className="modal-close" onClick={()=>setShowAuth(false)}><X/></button><div className="section-kicker">BIENVENUE DANS AURA CITY</div><h2>{authMode==='signup'?'CRÉE TON':'HEUREUX DE TE'}<br/><em>{authMode==='signup'?'PERSONNAGE':'REVOIR'}</em></h2>
         <div className="auth-tabs"><button className={authMode==='signup'?'active':''} onClick={()=>{setAuthMode('signup');setMessage('');}}>INSCRIPTION</button><button className={authMode==='login'?'active':''} onClick={()=>{setAuthMode('login');setMessage('');}}>CONNEXION</button></div>
         <form onSubmit={submitAuth}>
