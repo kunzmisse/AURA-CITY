@@ -141,6 +141,32 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     player.position.set(0, 0, 0);
     scene.add(player);
 
+    // Premier véhicule conduisible : modèle procédural léger, sans asset externe.
+    const vehicle = new THREE.Group();
+    const carPaint = new THREE.MeshStandardMaterial({ color: 0x087bff, metalness: 0.62, roughness: 0.28 });
+    const glass = new THREE.MeshStandardMaterial({ color: 0x102b43, metalness: 0.35, roughness: 0.18 });
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x090d14, roughness: 0.95 });
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.55, 3.6), carPaint);
+    chassis.position.y = 0.68; chassis.castShadow = true; vehicle.add(chassis);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.72, 1.75), glass);
+    cabin.position.set(0, 1.28, -0.25); cabin.castShadow = true; vehicle.add(cabin);
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.18, 0.85), carPaint);
+    hood.position.set(0, 0.94, 1.18); vehicle.add(hood);
+    const headLampMat = new THREE.MeshBasicMaterial({ color: 0x9deaff });
+    for (const side of [-1, 1]) {
+      for (const z of [-1.12, 1.12]) {
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.2, 14), tireMat);
+        wheel.rotation.z = Math.PI / 2; wheel.position.set(side * 0.96, 0.42, z); wheel.castShadow = true; vehicle.add(wheel);
+      }
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.13, 0.06), headLampMat);
+      lamp.position.set(side * 0.58, 0.78, 1.82); vehicle.add(lamp);
+    }
+    vehicle.position.set(4, 0, 4);
+    scene.add(vehicle);
+    let driving = false;
+    let vehicleSpeed = 0;
+    let vehicleSteer = 0;
+
     const keys: Record<string, boolean> = {};
     let room: any = null;
     const remotePlayers = new Map<string, THREE.Mesh>();
@@ -178,6 +204,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     });
     const onKeyDown = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
+      if (key === 'e') toggleVehicle();
       if (key === ' ' || key.startsWith('arrow')) e.preventDefault();
       keys[key] = true;
     };
@@ -272,6 +299,26 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       bindTouch('move-left', 'left'), bindTouch('move-right', 'right'), bindTouch('move-sprint', 'sprint')
     ];
 
+    const vehicleButton = document.getElementById('aura-vehicle-toggle');
+    const toggleVehicle = () => {
+      if (driving) {
+        driving = false;
+        player.visible = true;
+        player.position.copy(vehicle.position);
+        player.position.x += Math.cos(vehicle.rotation.y) * 1.8;
+        player.position.z -= Math.sin(vehicle.rotation.y) * 1.8;
+        vehicleSpeed = 0;
+        if (vehicleButton) vehicleButton.textContent = '🚗 Entrer';
+      } else if (player.position.distanceTo(vehicle.position) < 5.5) {
+        driving = true;
+        player.visible = false;
+        if (vehicleButton) vehicleButton.textContent = '↗ Sortir';
+      } else if (vehicleButton) {
+        vehicleButton.textContent = 'Approche du véhicule';
+        window.setTimeout(() => { if (!driving && vehicleButton) vehicleButton.textContent = '🚗 Entrer'; }, 1200);
+      }
+    };
+    vehicleButton?.addEventListener('click', toggleVehicle);
     const jumpButton = document.getElementById('move-jump');
     const jumpTouch = () => { if (grounded) { verticalVelocity = 6.2; grounded = false; } };
     jumpButton?.addEventListener('pointerdown', jumpTouch);
@@ -315,11 +362,22 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       const side = THREE.MathUtils.clamp((keys.d || keys.arrowright || touch.right ? 1 : 0) - (keys.a || keys.q || keys.arrowleft || touch.left ? 1 : 0) + joystickX + tiltSide, -1, 1);
       const direction = new THREE.Vector3(side, 0, forward);
       const sprinting = keys.shift || touch.sprint;
-      if ((keys[' '] || keys.space) && grounded) {
-        verticalVelocity = 6.2;
-        grounded = false;
-      }
-      if (direction.lengthSq() > 0) {
+      if (driving) {
+        const throttle = forward;
+        vehicleSpeed += throttle * delta * 10;
+        vehicleSpeed *= Math.pow(throttle === 0 ? 0.91 : 0.985, delta * 60);
+        vehicleSpeed = THREE.MathUtils.clamp(vehicleSpeed, -5, 19);
+        vehicleSteer = THREE.MathUtils.damp(vehicleSteer, side, 7, delta);
+        vehicle.rotation.y -= vehicleSteer * vehicleSpeed * delta * 0.045;
+        const carForward = new THREE.Vector3(Math.sin(vehicle.rotation.y), 0, Math.cos(vehicle.rotation.y));
+        const nextCar = vehicle.position.clone().addScaledVector(carForward, vehicleSpeed * delta);
+        const carBlocked = buildingColliders.some(box => nextCar.x > box.minX - 1.1 && nextCar.x < box.maxX + 1.1 && nextCar.z > box.minZ - 1.8 && nextCar.z < box.maxZ + 1.8);
+        if (!carBlocked) vehicle.position.copy(nextCar); else vehicleSpeed = 0;
+        vehicle.position.x = THREE.MathUtils.clamp(vehicle.position.x, -100, 100);
+        vehicle.position.z = THREE.MathUtils.clamp(vehicle.position.z, -100, 100);
+        player.position.copy(vehicle.position);
+        player.rotation.y = vehicle.rotation.y;
+      } else if (direction.lengthSq() > 0) {
         direction.normalize();
         const distance = delta * (sprinting ? 12 : 7);
         const nextX = player.position.x + direction.x * distance;
@@ -351,13 +409,14 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         });
       }
       const cameraDistance = 7;
+      const cameraFocus = driving ? vehicle.position : player.position;
       const target = new THREE.Vector3(
-        player.position.x + Math.sin(cameraYaw) * cameraDistance,
+        cameraFocus.x + Math.sin(cameraYaw) * cameraDistance,
         3.2 + cameraPitch,
-        player.position.z + Math.cos(cameraYaw) * cameraDistance
+        cameraFocus.z + Math.cos(cameraYaw) * cameraDistance
       );
       camera.position.lerp(target, 1 - Math.pow(0.001, delta));
-      camera.lookAt(player.position.x, 1.2, player.position.z);
+      camera.lookAt(cameraFocus.x, driving ? 1.05 : 1.2, cameraFocus.z);
       renderer.render(scene, camera);
     };
     animate();
@@ -387,6 +446,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       renderer.domElement.removeEventListener('pointercancel', onCameraPointerUp);
       cleanTouch.forEach(fn => fn?.());
       jumpButton?.removeEventListener('pointerdown', jumpTouch);
+      vehicleButton?.removeEventListener('click', toggleVehicle);
       scene.traverse(obj => {
         if (obj instanceof THREE.Mesh) {
           obj.geometry.dispose();
@@ -407,10 +467,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       <button className="hud-exit" onClick={onExit}>QUITTER</button>
     </div>
     <div className="game-minimap" aria-label="Mini-carte de la ville"><span className="map-label">AURA CITY</span><i className="map-road map-road-one"/><i className="map-road map-road-two"/><i className="map-road map-road-three"/><b id="aura-map-player" /></div>
-    <div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD · MAJ courir · ESPACE sauter · Glisse pour tourner la caméra</span><small>{username} · {networkStatus}</small></div>
+    <div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD · MAJ courir · ESPACE sauter · E entrer/sortir du véhicule · Glisse pour tourner la caméra</span><small>{username} · {networkStatus}</small></div>
     <div className="touch-pad">
       <div id="aura-joystick" className="aura-joystick" aria-label="Joystick de déplacement"><span className="joystick-cross horizontal"/><span className="joystick-cross vertical"/><b id="aura-joystick-knob"/></div>
-      <div className="touch-actions"><button id="move-sprint" aria-label="Courir">🏃</button><button id="move-jump" aria-label="Sauter">⬆</button><button id="aura-tilt-toggle" aria-label="Activer le contrôle par inclinaison">📱 Incliner</button></div>
+      <div className="touch-actions"><button id="move-sprint" aria-label="Courir">🏃</button><button id="move-jump" aria-label="Sauter">⬆</button><button id="aura-vehicle-toggle" aria-label="Entrer ou sortir du véhicule">🚗 Entrer</button><button id="aura-tilt-toggle" aria-label="Activer le contrôle par inclinaison">📱 Incliner</button></div>
     </div>
     <div ref={mountRef} className="three-host" />
   </div>;
