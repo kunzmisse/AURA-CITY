@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Client } from 'colyseus.js';
+import { supabase } from '../lib/supabase';
 
 type Props = { onExit: () => void; accessToken: string; username: string; appearance?: Record<string, unknown> };
 
@@ -455,6 +456,29 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const townHallButton = document.getElementById('aura-townhall-toggle');
     const townHallPanel = document.getElementById('aura-townhall-panel');
     const townHallStatus = document.getElementById('aura-townhall-status');
+    const jobStatus = document.getElementById('aura-job-status');
+    const jobPanel = document.getElementById('aura-job-options');
+    const loadMyJob = async () => {
+      if (!supabase) { if (jobStatus) jobStatus.textContent = 'Supabase non configuré.'; return; }
+      const { data, error } = await supabase.from('player_jobs').select('job_code,job_title').eq('status', 'active').maybeSingle();
+      if (error) { if (jobStatus) jobStatus.textContent = 'Base métiers non installée : exécute la migration Supabase 0003.'; return; }
+      if (jobStatus) jobStatus.textContent = data ? `Métier actuel : ${data.job_title}` : 'Aucun métier attribué pour le moment.';
+    };
+    const applyJob = async (jobCode: string) => {
+      if (!supabase || !jobStatus) return;
+      jobStatus.textContent = 'Enregistrement de ton affectation…';
+      const { data, error } = await supabase.rpc('aura_apply_for_job', { p_job_code: jobCode });
+      if (error) { jobStatus.textContent = error.message.includes('personnage') ? 'Crée un personnage avant de choisir un métier.' : error.message; return; }
+      const result = Array.isArray(data) ? data[0] : data;
+      jobStatus.textContent = result?.job_title ? `Affectation enregistrée : ${result.job_title}` : 'Ton métier a été enregistré.';
+    };
+    const onJobPanelClick = (event: Event) => {
+      const target = event.target as HTMLElement;
+      const button = target.closest<HTMLButtonElement>('[data-job-code]');
+      if (button?.dataset.jobCode) void applyJob(button.dataset.jobCode);
+    };
+    jobPanel?.addEventListener('click', onJobPanelClick);
+    void loadMyJob();
     const townHallPosition = new THREE.Vector3(-29, 0, 22.5);
     const toggleTownHall = () => {
       const position = driving ? vehicle.position : player.position;
@@ -825,6 +849,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       jumpButton?.removeEventListener('pointerdown', jumpTouch);
       vehicleButton?.removeEventListener('click', toggleVehicle);
       townHallButton?.removeEventListener('click', toggleTownHall);
+      jobPanel?.removeEventListener('click', onJobPanelClick);
       refuelButton?.removeEventListener('click', refuelVehicle);
       garageToggle?.removeEventListener('click', toggleGarage);
       garageClose?.removeEventListener('click', closeGarage);
@@ -850,7 +875,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       <div><strong>AURA <span>RP</span></strong><small>VILLE LIBRE · PROTOTYPE</small></div>
       <div className="game-top-actions"><button id="aura-garage-toggle" className="hud-garage">GARAGE</button><button className="hud-exit" onClick={onExit}>QUITTER</button></div>
     </div>
-    <div id="aura-townhall-panel" className="aura-townhall-panel"><div className="townhall-head"><span>NEBULA STUDIO · SERVICES MUNICIPAUX</span><button id="aura-townhall-close" aria-label="Fermer la mairie">✕</button></div><div className="townhall-icon">🏛️</div><h2>MAIRIE D’AURA CITY</h2><p id="aura-townhall-status">Approche de l’entrée principale pour accéder aux services.</p><div className="townhall-service"><b>INFORMATIONS CITOYENNES</b><span>Accueil et renseignements sur les quartiers de la ville.</span></div><div className="townhall-service"><b>EMPLOI & VIE LOCALE</b><span>Les inscriptions aux métiers seront disponibles dans une prochaine mise à jour.</span></div><div className="townhall-service"><b>LOGEMENT & DOCUMENTS</b><span>Les démarches persistantes seront ajoutées avec le système de profil serveur.</span></div><button id="aura-townhall-close-bottom" className="townhall-confirm" onClick={() => document.getElementById('aura-townhall-panel')?.classList.remove('is-open')}>FERMER</button></div>
+    <div id="aura-townhall-panel" className="aura-townhall-panel"><div className="townhall-head"><span>NEBULA STUDIO · SERVICES MUNICIPAUX</span><button id="aura-townhall-close" aria-label="Fermer la mairie">✕</button></div><div className="townhall-icon">🏛️</div><h2>MAIRIE D’AURA CITY</h2><p id="aura-townhall-status">Approche de l’entrée principale pour accéder aux services.</p><div className="townhall-service"><b>INFORMATIONS CITOYENNES</b><span>Accueil et renseignements sur les quartiers de la ville.</span></div><div className="townhall-service"><b>EMPLOI & VIE LOCALE</b><span>Choisis une carrière. Ton affectation est enregistrée sur ton compte.</span><p id="aura-job-status" className="job-status">Chargement de ton métier…</p><div id="aura-job-options" className="job-options"><button type="button" data-job-code="delivery">📦 Livreur</button><button type="button" data-job-code="taxi">🚕 Taxi</button><button type="button" data-job-code="mechanic">🔧 Mécanicien</button><button type="button" data-job-code="medic">🩺 Médecin</button><button type="button" data-job-code="police">🚓 Policier</button></div></div><div className="townhall-service"><b>LOGEMENT & DOCUMENTS</b><span>Les démarches persistantes seront ajoutées avec le système de profil serveur.</span></div><button id="aura-townhall-close-bottom" className="townhall-confirm" onClick={() => document.getElementById('aura-townhall-panel')?.classList.remove('is-open')}>FERMER</button></div>
     <div id="aura-garage-panel" className="aura-garage-panel">
       <div className="garage-panel-head"><span>NEBULA STUDIO · VÉHICULES</span><button id="aura-garage-close" aria-label="Fermer le garage">✕</button></div>
       <div className="garage-preview-icon">🚘</div>
