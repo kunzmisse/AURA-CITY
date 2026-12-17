@@ -435,10 +435,95 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     addBox(7, 0.35, 0.5, civicBlue, -29, 6.0, 26.7);
 
     const buildingColliders: Array<{ minX: number; maxX: number; minZ: number; maxZ: number }> = [];
-    // Matériaux partagés entre les bâtiments : évite de recréer des centaines d'objets GPU.
-    const buildingMats = [0xc9b99f, 0xb9b4a8, 0xd0c8b7, 0xa97961, 0x85866f, 0x9b8b78, 0xe0d5c2].map(
-      color => new THREE.MeshStandardMaterial({ color, roughness: 0.88, metalness: 0.04 })
-    );
+    // Façades architecturales PBR générées en haute résolution : béton, pierre,
+    // joints, vitrages réfléchissants et variations par étage (pas de fenêtres en cubes).
+    const facadePalettes = [
+      { wall: '#b8b2a7', shadow: '#77766f', glass: '#182b3a', trim: '#d8d1c5' },
+      { wall: '#a99b87', shadow: '#71695e', glass: '#203746', trim: '#d0c3ad' },
+      { wall: '#c4c0b7', shadow: '#85847e', glass: '#253b49', trim: '#e4dfd5' },
+      { wall: '#956f5c', shadow: '#604a40', glass: '#1b303a', trim: '#c1a28e' },
+      { wall: '#8e9187', shadow: '#62675f', glass: '#1d3039', trim: '#c1c3b9' },
+      { wall: '#a99e91', shadow: '#70675e', glass: '#1c3342', trim: '#d1c6b8' },
+      { wall: '#c8bba6', shadow: '#827766', glass: '#1d3443', trim: '#e2d5c1' }
+    ];
+    const buildingMats = facadePalettes.map((palette, styleIndex) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 1024;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = palette.wall;
+        ctx.fillRect(0, 0, 1024, 1024);
+        // Grain subtil du béton / enduit.
+        for (let i = 0; i < 14500; i++) {
+          const shade = Math.random() > 0.5 ? 255 : 0;
+          ctx.fillStyle = `rgba(${shade},${shade},${shade},${Math.random() * 0.055})`;
+          const size = 1 + Math.random() * 3;
+          ctx.fillRect(Math.random() * 1024, Math.random() * 1024, size, size);
+        }
+        const floors = 8;
+        const cols = 5 + (styleIndex % 3);
+        const floorH = 1024 / floors;
+        const marginX = 44;
+        const gapX = 24;
+        const winW = (1024 - marginX * 2 - gapX * (cols - 1)) / cols;
+        for (let floor = 0; floor < floors; floor++) {
+          const y = floor * floorH;
+          ctx.fillStyle = palette.shadow;
+          ctx.fillRect(0, y + floorH - 13, 1024, 13);
+          ctx.fillStyle = palette.trim;
+          ctx.fillRect(0, y + floorH - 17, 1024, 4);
+          for (let col = 0; col < cols; col++) {
+            const x = marginX + col * (winW + gapX);
+            const wy = y + 34;
+            const wh = floorH - 68;
+            ctx.fillStyle = 'rgba(20,25,29,0.65)';
+            ctx.fillRect(x - 7, wy - 7, winW + 14, wh + 14);
+            const glass = ctx.createLinearGradient(x, wy, x + winW, wy + wh);
+            glass.addColorStop(0, '#101e29');
+            glass.addColorStop(0.42, palette.glass);
+            glass.addColorStop(1, '#526b76');
+            ctx.fillStyle = glass;
+            ctx.fillRect(x, wy, winW, wh);
+            // Reflet du ciel dans chaque vitrage.
+            ctx.fillStyle = 'rgba(190,218,229,0.16)';
+            ctx.beginPath();
+            ctx.moveTo(x + winW * 0.12, wy);
+            ctx.lineTo(x + winW * 0.42, wy);
+            ctx.lineTo(x + winW * 0.18, wy + wh);
+            ctx.lineTo(x, wy + wh);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(220,226,220,0.35)';
+            ctx.fillRect(x + winW * 0.48, wy, Math.max(3, winW * 0.035), wh);
+            ctx.fillStyle = palette.trim;
+            ctx.fillRect(x - 5, wy - 5, winW + 10, 5);
+            ctx.fillRect(x - 5, wy + wh, winW + 10, 6);
+            ctx.fillRect(x - 4, wy, 4, wh);
+            ctx.fillRect(x + winW, wy, 4, wh);
+            // Stores intérieurs partiellement visibles.
+            if ((floor * 7 + col * 3 + styleIndex) % 4 === 0) {
+              ctx.fillStyle = 'rgba(190,178,151,0.34)';
+              ctx.fillRect(x + 5, wy + wh * 0.62, winW - 10, wh * 0.22);
+            }
+          }
+        }
+        // Joints verticaux et bandeaux de corniche.
+        ctx.fillStyle = palette.trim;
+        for (let col = 0; col <= cols; col++) {
+          const x = marginX - gapX / 2 + col * (winW + gapX);
+          ctx.fillRect(x, 0, 7, 1024);
+        }
+        ctx.fillStyle = 'rgba(30,34,36,0.22)';
+        ctx.fillRect(0, 0, 1024, 18);
+        ctx.fillRect(0, 1004, 1024, 20);
+      }
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
+      return new THREE.MeshStandardMaterial({
+        color: 0xffffff, map: texture, roughness: 0.82, metalness: 0.08
+      });
+    });
     const facadeTrimMat = new THREE.MeshStandardMaterial({ color: 0xe8dfce, roughness: 0.92 });
     const brickMat = new THREE.MeshStandardMaterial({ color: 0xa65f43, roughness: 1 });
     const balconyGlassMat = new THREE.MeshStandardMaterial({ color: 0xa6b7b2, roughness: 0.28, metalness: 0.12, transparent: true, opacity: 0.58 });
@@ -472,8 +557,9 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         const bz = z * 15;
         const styleSeed = Math.abs(x * 13 + z * 7);
         const buildingStyle = styleSeed % 4;
+        const buildingGeometry = new THREE.BoxGeometry(width, height, depth, 1, 1, 1);
         const building = new THREE.Mesh(
-          new THREE.BoxGeometry(width, height, depth),
+          buildingGeometry,
           buildingMats[styleSeed % buildingMats.length]
         );
         building.position.set(bx, height / 2, bz);
