@@ -112,7 +112,7 @@ export default function CityGame({ onExit, accessToken, username }: Props) {
     const remotePlayers = new Map<string, THREE.Mesh>();
     const serverUrl = (import.meta.env.VITE_GAME_SERVER_URL as string | undefined) || 'ws://localhost:2567';
     const network = new Client(serverUrl);
-    network.joinOrCreate('aura_city', { token: accessToken }).then(joined => {
+    network.joinOrCreate('aura_city', { token: accessToken }).then((joined: any) => {
       room = joined;
       networkStatus = 'Connecté à AURA City';
       joined.state.players.onAdd((remote: any, sessionId: string) => {
