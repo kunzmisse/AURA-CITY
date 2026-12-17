@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Client } from 'colyseus.js';
 
-type Props = { onExit: () => void; accessToken: string; username: string };
+type Props = { onExit: () => void; accessToken: string; username: string; appearance?: Record<string, unknown> };
 
-export default function CityGame({ onExit, accessToken, username }: Props) {
+export default function CityGame({ onExit, accessToken, username, appearance }: Props) {
   const mountRef = useRef<HTMLDivElement>(null);
   const [networkStatus, setNetworkStatus] = useState('Connexion au monde...');
 
@@ -93,14 +93,14 @@ export default function CityGame({ onExit, accessToken, username }: Props) {
     const player = new THREE.Group();
     const body = new THREE.Mesh(
       new THREE.CapsuleGeometry(0.42, 0.85, 5, 10),
-      new THREE.MeshStandardMaterial({ color: 0x12a8ff, roughness: 0.48 })
+      new THREE.MeshStandardMaterial({ color: typeof appearance?.outfitColor === 'string' ? appearance.outfitColor : '#12a8ff', roughness: 0.48 })
     );
     body.position.y = 1.05;
     body.castShadow = true;
     player.add(body);
     const head = new THREE.Mesh(
       new THREE.SphereGeometry(0.27, 16, 16),
-      new THREE.MeshStandardMaterial({ color: 0xd7e9ff })
+      new THREE.MeshStandardMaterial({ color: typeof appearance?.skinTone === 'string' ? appearance.skinTone : '#d7e9ff' })
     );
     head.position.y = 1.85;
     player.add(head);
