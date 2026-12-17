@@ -20,6 +20,12 @@ export class AuraRoom extends Room<WorldState> {
       const message = input as { target?: unknown; signal?: unknown };
       const target = typeof message.target === "string" ? message.target : "";
       if (!target || target === client.sessionId || !message.signal || typeof message.signal !== "object") return;
+      const senderPlayer = this.state.players.get(client.sessionId);
+      const targetPlayer = this.state.players.get(target);
+      if (!senderPlayer || !targetPlayer) return;
+      const dx = senderPlayer.x - targetPlayer.x;
+      const dz = senderPlayer.z - targetPlayer.z;
+      if (dx * dx + dz * dz > 100) return;
       const recipient = this.clients.find((candidate) => candidate.sessionId === target);
       recipient?.send("voice-signal", { from: client.sessionId, signal: message.signal });
     });
