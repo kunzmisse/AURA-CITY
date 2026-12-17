@@ -323,6 +323,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const jumpTouch = () => { if (grounded) { verticalVelocity = 6.2; grounded = false; } };
     jumpButton?.addEventListener('pointerdown', jumpTouch);
     const mapMarker = document.getElementById('aura-map-player') as HTMLDivElement | null;
+    const speedometer = document.getElementById('aura-speedometer');
     const clock = new THREE.Clock();
     let verticalVelocity = 0;
     let grounded = true;
@@ -397,6 +398,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
       player.position.x = THREE.MathUtils.clamp(player.position.x, -100, 100);
       player.position.z = THREE.MathUtils.clamp(player.position.z, -100, 100);
+      if (speedometer) speedometer.textContent = driving ? `${Math.round(Math.abs(vehicleSpeed) * 3.6)} KM/H` : 'À PIED';
       if (mapMarker) {
         mapMarker.style.left = `${50 + player.position.x * 0.45}%`;
         mapMarker.style.top = `${50 + player.position.z * 0.45}%`;
@@ -466,7 +468,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       <div><strong>AURA <span>RP</span></strong><small>VILLE LIBRE · PROTOTYPE</small></div>
       <button className="hud-exit" onClick={onExit}>QUITTER</button>
     </div>
-    <div className="game-minimap" aria-label="Mini-carte de la ville"><span className="map-label">AURA CITY</span><i className="map-road map-road-one"/><i className="map-road map-road-two"/><i className="map-road map-road-three"/><b id="aura-map-player" /></div>
+    <div id="aura-speedometer" className="aura-speedometer">À PIED</div><div className="game-minimap" aria-label="Mini-carte de la ville"><span className="map-label">AURA CITY</span><i className="map-road map-road-one"/><i className="map-road map-road-two"/><i className="map-road map-road-three"/><b id="aura-map-player" /></div>
     <div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD · MAJ courir · ESPACE sauter · E entrer/sortir du véhicule · Glisse pour tourner la caméra</span><small>{username} · {networkStatus}</small></div>
     <div className="touch-pad">
       <div id="aura-joystick" className="aura-joystick" aria-label="Joystick de déplacement"><span className="joystick-cross horizontal"/><span className="joystick-cross vertical"/><b id="aura-joystick-knob"/></div>
