@@ -1172,7 +1172,6 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           voicePeers.forEach(peer => { const sender = peer.getSenders().find(item => item.track?.kind === 'audio') || peer.getTransceivers().find(item => item.receiver.track.kind === 'audio')?.sender; if (sender) localVoiceStream!.getAudioTracks().forEach(track => { void sender.replaceTrack(track); }); });
         }
         localVoiceStream.getAudioTracks().forEach(track => { track.enabled = true; });
-        voicePeers.forEach((peer, remoteId) => { if (joined.sessionId.localeCompare(remoteId) > 0 && peer.signalingState === 'stable') void sendOffer(remoteId).catch(error => console.warn('AURA voice renegotiation failed', error)); });
         setVoiceLabel('🎙 VOUS PARLEZ · RELÂCHER POUR COUPER', true); syncVoicePeers();
       };
       const stopTalking = () => { localVoiceStream?.getAudioTracks().forEach(track => { track.enabled = false; }); setVoiceLabel('🎙 MAINTENIR POUR PARLER'); };
