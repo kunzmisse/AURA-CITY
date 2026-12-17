@@ -73,7 +73,7 @@ const httpServer = createServer(async (req, res) => {
       sendJson(res, 401, { error: "Authentification requise." });
       return;
     }
-    const { data: userData, error: authError } = await supabase.auth.getUser(token);
+    const { data: userData, error: authError } = await authClient.auth.getUser(token);
     if (authError || !userData.user) {
       sendJson(res, 401, { error: "Session Supabase invalide." });
       return;
