@@ -5,6 +5,9 @@ import { supabase } from "./supabase.js";
 
 type AuthData = { id: string; username: string };
 
+let onlinePlayers = 0;
+export function getAuraOnlinePlayers() { return onlinePlayers; }
+
 export class AuraRoom extends Room<WorldState> {
   maxClients = 64;
   private lastInput = new Map<string, number>();
@@ -61,6 +64,7 @@ export class AuraRoom extends Room<WorldState> {
     player.x = (Math.random() - 0.5) * 8;
     player.z = (Math.random() - 0.5) * 8;
     this.state.players.set(client.sessionId, player);
+    onlinePlayers += 1;
     client.send("welcome", { sessionId: client.sessionId, online: this.clients.length });
     this.broadcast("system", { text: auth.username + " a rejoint AURA City." }, { except: client });
   }
@@ -69,6 +73,7 @@ export class AuraRoom extends Room<WorldState> {
     const player = this.state.players.get(client.sessionId);
     if (player) this.broadcast("system", { text: player.username + " a quitté la ville." });
     this.state.players.delete(client.sessionId);
+    onlinePlayers = Math.max(0, onlinePlayers - 1);
     this.lastInput.delete(client.sessionId);
     this.lastChat.delete(client.sessionId);
   }
@@ -101,7 +106,7 @@ export class AuraRoom extends Room<WorldState> {
     const text = String((raw as { text?: unknown }).text ?? "").replace(/[\\u0000-\\u001f\\u007f]/g, "").trim().slice(0, 180);
     if (!text) return;
     // Chat de proximité : seuls les joueurs situés dans un rayon de 28 m reçoivent le message.
-    const radiusSquared = 28 * 28;
+    const radiusSquared = 10 * 10;
     for (const [sessionId, recipient] of this.state.players) {
       const dx = recipient.x - player.x;
       const dz = recipient.z - player.z;
