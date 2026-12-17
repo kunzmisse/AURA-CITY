@@ -26,17 +26,41 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     renderer.domElement.style.touchAction = 'none';
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.setClearColor(0x9bb7cc, 1);
     host.appendChild(renderer.domElement);
 
-    scene.add(new THREE.HemisphereLight(0x9fcaff, 0x182338, 2.1));
-    const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+    scene.add(new THREE.HemisphereLight(0xc9e2ff, 0x343b3c, 1.35));
+    const sun = new THREE.DirectionalLight(0xffedcf, 3.1);
     sun.position.set(-25, 45, 20);
     sun.castShadow = true;
     scene.add(sun);
 
+    // Texture procédurale discrète du sol : grain minéral pour éviter l'aspect plastique.
+    const groundCanvas = document.createElement('canvas');
+    groundCanvas.width = 256;
+    groundCanvas.height = 256;
+    const groundContext = groundCanvas.getContext('2d');
+    if (groundContext) {
+      groundContext.fillStyle = '#777d7c';
+      groundContext.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 5200; i += 1) {
+        const shade = 88 + Math.floor(Math.random() * 78);
+        groundContext.fillStyle = `rgba(${shade},${shade},${shade},0.16)`;
+        const size = Math.random() * 2.1 + 0.35;
+        groundContext.fillRect(Math.random() * 256, Math.random() * 256, size, size);
+      }
+    }
+    const groundTexture = new THREE.CanvasTexture(groundCanvas);
+    groundTexture.wrapS = THREE.RepeatWrapping;
+    groundTexture.wrapT = THREE.RepeatWrapping;
+    groundTexture.repeat.set(18, 18);
+    groundTexture.colorSpace = THREE.SRGBColorSpace;
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(220, 220),
-      new THREE.MeshStandardMaterial({ color: 0x182538, roughness: 0.95 })
+      new THREE.MeshStandardMaterial({ color: 0x89918f, map: groundTexture, roughness: 1 })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
