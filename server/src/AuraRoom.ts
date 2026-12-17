@@ -15,6 +15,20 @@ export class AuraRoom extends Room<WorldState> {
 
   onCreate() {
     this.setState(new WorldState());
+    this.onMessage("voice-signal", (client, input: unknown) => {
+      if (!input || typeof input !== "object") return;
+      const message = input as { target?: unknown; signal?: unknown };
+      const target = typeof message.target === "string" ? message.target : "";
+      if (!target || target === client.sessionId || !message.signal || typeof message.signal !== "object") return;
+      const recipient = this.clients.find((candidate) => candidate.sessionId === target);
+      recipient?.send("voice-signal", { from: client.sessionId, signal: message.signal });
+    });
+    this.onMessage("voice-end", (client, input: unknown) => {
+      if (!input || typeof input !== "object") return;
+      const target = (input as { target?: unknown }).target;
+      if (typeof target !== "string" || target === client.sessionId) return;
+      this.clients.find((candidate) => candidate.sessionId === target)?.send("voice-end", { from: client.sessionId });
+    });
     this.onMessage("move", (client, input: unknown) => this.handleMove(client, input));
     this.onMessage("chat", (client, input: unknown) => this.handleChat(client, input));
     this.setSimulationInterval(() => this.simulationStep(), 50);
