@@ -677,6 +677,34 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
     };
     vehicleButton?.addEventListener('click', toggleVehicle);
+    const cameraPanel = document.getElementById('aura-camera-panel');
+    const cameraToggle = document.getElementById('aura-camera-toggle');
+    const cameraClose = document.getElementById('aura-camera-close');
+    const cameraOptions = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-camera-mode]'));
+    const cameraModes = { close: { distance: 3.8, height: 1.65, label: 'PROCHE' }, standard: { distance: 5.2, height: 1.95, label: 'STANDARD' }, far: { distance: 7.5, height: 2.65, label: 'ÉLOIGNÉE' } };
+    let cameraMode: keyof typeof cameraModes = 'standard';
+    try {
+      const savedMode = window.localStorage.getItem('aura-camera-mode');
+      if (savedMode && savedMode in cameraModes) cameraMode = savedMode as keyof typeof cameraModes;
+    } catch { /* stockage indisponible : conserver le mode standard */ }
+    const applyCameraMode = (mode: keyof typeof cameraModes) => {
+      cameraMode = mode;
+      cameraOptions.forEach(option => {
+        const active = option.dataset.cameraMode === mode;
+        option.classList.toggle('is-selected', active);
+        option.setAttribute('aria-pressed', String(active));
+      });
+      try { window.localStorage.setItem('aura-camera-mode', mode); } catch { /* réglage valable pour cette session */ }
+    };
+    const toggleCameraPanel = () => cameraPanel?.classList.toggle('is-open');
+    const closeCameraPanel = () => cameraPanel?.classList.remove('is-open');
+    cameraToggle?.addEventListener('click', toggleCameraPanel);
+    cameraClose?.addEventListener('click', closeCameraPanel);
+    cameraOptions.forEach(option => option.addEventListener('click', () => {
+      const mode = option.dataset.cameraMode;
+      if (mode && mode in cameraModes) applyCameraMode(mode as keyof typeof cameraModes);
+    }));
+    applyCameraMode(cameraMode);
     const garagePanel = document.getElementById('aura-garage-panel');
     const garageToggle = document.getElementById('aura-garage-toggle');
     const garageClose = document.getElementById('aura-garage-close');
@@ -810,11 +838,12 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           rotation: player.rotation.y, moving: direction.lengthSq() > 0
         });
       }
-      const cameraDistance = 5.2;
+      const cameraSettings = cameraModes[cameraMode];
+      const cameraDistance = cameraSettings.distance;
       const cameraFocus = driving ? vehicle.position : player.position;
       const target = new THREE.Vector3(
         cameraFocus.x + Math.sin(cameraYaw) * cameraDistance,
-        cameraFocus.y + 1.95 + cameraPitch,
+        cameraFocus.y + cameraSettings.height + cameraPitch,
         cameraFocus.z + Math.cos(cameraYaw) * cameraDistance
       );
       camera.position.lerp(target, 1 - Math.pow(0.001, delta));
@@ -852,6 +881,9 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       townHallButton?.removeEventListener('click', toggleTownHall);
       jobPanel?.removeEventListener('click', onJobPanelClick);
       refuelButton?.removeEventListener('click', refuelVehicle);
+      cameraToggle?.removeEventListener('click', toggleCameraPanel);
+      cameraClose?.removeEventListener('click', closeCameraPanel);
+      cameraOptions.forEach(option => option.replaceWith(option.cloneNode(true)));
       garageToggle?.removeEventListener('click', toggleGarage);
       garageClose?.removeEventListener('click', closeGarage);
       garagePrevious?.removeEventListener('click', previousVehicle);
@@ -874,9 +906,9 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
   return <div className="game-shell">
     <div className="game-topbar">
       <div><strong>AURA <span>RP</span></strong><small>VILLE LIBRE · PROTOTYPE</small></div>
-      <div className="game-top-actions"><button id="aura-garage-toggle" className="hud-garage">GARAGE</button><button className="hud-exit" onClick={onExit}>QUITTER</button></div>
+      <div className="game-top-actions"><button id="aura-camera-toggle" className="hud-garage">CAMÉRA</button><button id="aura-garage-toggle" className="hud-garage">GARAGE</button><button className="hud-exit" onClick={onExit}>QUITTER</button></div>
     </div>
-    <div id="aura-townhall-panel" className="aura-townhall-panel"><div className="townhall-head"><span>NEBULA STUDIO · SERVICES MUNICIPAUX</span><button id="aura-townhall-close" aria-label="Fermer la mairie">✕</button></div><div className="townhall-icon">🏛️</div><h2>MAIRIE D’AURA CITY</h2><p id="aura-townhall-status">Approche de l’entrée principale pour accéder aux services.</p><div className="townhall-service"><b>INFORMATIONS CITOYENNES</b><span>Accueil et renseignements sur les quartiers de la ville.</span></div><div className="townhall-service"><b>EMPLOI & VIE LOCALE</b><span>Choisis une carrière. Ton affectation est enregistrée sur ton compte.</span><p id="aura-job-status" className="job-status">Chargement de ton métier…</p><div id="aura-job-options" className="job-options"><button type="button" data-job-code="delivery">📦 Livreur</button><button type="button" data-job-code="taxi">🚕 Taxi</button><button type="button" data-job-code="mechanic">🔧 Mécanicien</button><button type="button" data-job-code="medic">🩺 Médecin</button><button type="button" data-job-code="police">🚓 Policier</button></div></div><div className="townhall-service"><b>LOGEMENT & DOCUMENTS</b><span>Les démarches persistantes seront ajoutées avec le système de profil serveur.</span></div><button id="aura-townhall-close-bottom" className="townhall-confirm" onClick={() => document.getElementById('aura-townhall-panel')?.classList.remove('is-open')}>FERMER</button></div>
+    <div id="aura-camera-panel" className="aura-camera-panel"><div className="camera-panel-head"><span>RÉGLAGES · CAMÉRA</span><button id="aura-camera-close" aria-label="Fermer les réglages caméra">✕</button></div><p>Choisis la distance de vue qui te convient.</p><div className="camera-mode-options"><button type="button" data-camera-mode="close" aria-pressed="false"><b>PROCHE</b><small>Personnage plus grand</small></button><button type="button" data-camera-mode="standard" aria-pressed="true"><b>STANDARD</b><small>Vue équilibrée</small></button><button type="button" data-camera-mode="far" aria-pressed="false"><b>ÉLOIGNÉE</b><small>Plus de visibilité</small></button></div></div>\n    <div id="aura-townhall-panel" className="aura-townhall-panel"><div className="townhall-head"><span>NEBULA STUDIO · SERVICES MUNICIPAUX</span><button id="aura-townhall-close" aria-label="Fermer la mairie">✕</button></div><div className="townhall-icon">🏛️</div><h2>MAIRIE D’AURA CITY</h2><p id="aura-townhall-status">Approche de l’entrée principale pour accéder aux services.</p><div className="townhall-service"><b>INFORMATIONS CITOYENNES</b><span>Accueil et renseignements sur les quartiers de la ville.</span></div><div className="townhall-service"><b>EMPLOI & VIE LOCALE</b><span>Choisis une carrière. Ton affectation est enregistrée sur ton compte.</span><p id="aura-job-status" className="job-status">Chargement de ton métier…</p><div id="aura-job-options" className="job-options"><button type="button" data-job-code="delivery">📦 Livreur</button><button type="button" data-job-code="taxi">🚕 Taxi</button><button type="button" data-job-code="mechanic">🔧 Mécanicien</button><button type="button" data-job-code="medic">🩺 Médecin</button><button type="button" data-job-code="police">🚓 Policier</button></div></div><div className="townhall-service"><b>LOGEMENT & DOCUMENTS</b><span>Les démarches persistantes seront ajoutées avec le système de profil serveur.</span></div><button id="aura-townhall-close-bottom" className="townhall-confirm" onClick={() => document.getElementById('aura-townhall-panel')?.classList.remove('is-open')}>FERMER</button></div>
     <div id="aura-garage-panel" className="aura-garage-panel">
       <div className="garage-panel-head"><span>NEBULA STUDIO · VÉHICULES</span><button id="aura-garage-close" aria-label="Fermer le garage">✕</button></div>
       <div className="garage-preview-icon">🚘</div>
