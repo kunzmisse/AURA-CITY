@@ -221,7 +221,7 @@ export default function App() {
         {isAdmin && <a href="#admin" onClick={() => setMobileMenu(false)}>ADMINISTRATION</a>}
       </nav>
       <div className="nav-actions">
-        {session ? <><span className="nav-user"><UserRound size={15}/>{displayName}</span><button className="btn-ghost" onClick={signOut}><LogOut size={15}/> Sortir</button></> :
+        {session ? <><span className="nav-user"><UserRound size={15}/>{displayName}</span>{isAdmin && <a className="btn-ghost admin-shortcut" href="#admin"><Shield size={15}/> ADMIN</a>}<button className="btn-ghost" onClick={signOut}><LogOut size={15}/> Sortir</button></> :
           <button className="btn-ghost" onClick={() => {setAuthMode('login');setShowAuth(true);}}>Connexion</button>}
         <button className="btn-primary nav-play" onClick={() => session ? openCharacterSelect() : setShowAuth(true)}>JOUER <ArrowRight size={16}/></button>
       </div>
