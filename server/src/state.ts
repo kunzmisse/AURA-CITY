@@ -8,6 +8,9 @@ export class PlayerState extends Schema {
   @type("number") z = 0;
   @type("number") rotation = 0;
   @type("boolean") moving = false;
+  @type("boolean") running = false;
+  @type("string") gender = "male";
+  @type("number") age = 25;
   @type("string") vehicleId = "";
   @type("string") skinTone = "#c88962";
   @type("string") outfitColor = "#263b58";
