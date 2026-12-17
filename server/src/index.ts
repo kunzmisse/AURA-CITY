@@ -14,6 +14,8 @@ if (!supabase || !supabaseUrl || !supabaseAnonKey) {
   process.exit(1);
 }
 
+const authClient = supabase;
+
 function sendJson(res: import("http").ServerResponse, status: number, payload: unknown) {
   res.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
