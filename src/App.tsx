@@ -36,6 +36,8 @@ export default function App() {
   const [characterError, setCharacterError] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
+  const [characterGender, setCharacterGender] = useState('male');
+  const [characterAge, setCharacterAge] = useState(25);
   const [skinTone, setSkinTone] = useState('#d7a47b');
   const [outfitColor, setOutfitColor] = useState('#168bff');
   const [outfitStyle, setOutfitStyle] = useState('streetwear');
@@ -163,7 +165,7 @@ export default function App() {
         user_id: session.user.id,
         first_name: firstName.trim(),
         last_name: lastName.trim(),
-        appearance: { skinTone, outfitColor, outfitStyle, hair: hairStyle, hairColor, pantsColor, shoeColor }
+        appearance: { gender: characterGender, age: characterAge, skinTone, outfitColor, outfitStyle, hair: hairStyle, hairColor, pantsColor, shoeColor }
       }).select('id, first_name, last_name, appearance, created_at').single();
       if (error) throw error;
       const created = data as Character;
@@ -341,6 +343,8 @@ export default function App() {
           <b>{characters.length ? 'OU CRÉER UN AUTRE PERSONNAGE' : 'CRÉER TON PREMIER PERSONNAGE'}</b>
           <label>PRÉNOM<input value={firstName} onChange={e=>setFirstName(e.target.value)} minLength={2} maxLength={32} placeholder="Ex. Alex" required/></label>
           <label>NOM<input value={lastName} onChange={e=>setLastName(e.target.value)} minLength={2} maxLength={32} placeholder="Ex. Martin" required/></label>
+          <label>GENRE DU PERSONNAGE<select value={characterGender} onChange={e=>setCharacterGender(e.target.value)}><option value="male">Homme</option><option value="female">Femme</option></select></label>
+          <label>ÂGE DU PERSONNAGE<select value={characterAge} onChange={e=>setCharacterAge(Number(e.target.value))}>{Array.from({length:63},(_,i)=>18+i).map(age=><option key={age} value={age}>{age} ans</option>)}</select></label>
           <label>TEINTE DE PEAU<select value={skinTone} onChange={e=>setSkinTone(e.target.value)}><option value="#f1c7a5">Clair</option><option value="#d7a47b">Méditerranéen</option><option value="#a96f4d">Mat</option><option value="#70452f">Foncé</option></select></label>
           <label>COIFFURE<select value={hairStyle} onChange={e=>setHairStyle(e.target.value)}><option value="short">Courte</option><option value="long">Longue</option><option value="curly">Bouclée</option><option value="shaved">Rasée</option></select></label>
           <label>COULEUR DES CHEVEUX<select value={hairColor} onChange={e=>setHairColor(e.target.value)}><option value="#29202a">Noir</option><option value="#70452f">Brun</option><option value="#c28a45">Blond</option><option value="#aeb6c4">Gris</option><option value="#b83245">Rouge</option></select></label>
