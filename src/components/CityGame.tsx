@@ -1113,8 +1113,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       joined.onMessage('system', (message: { text?: string }) => {
         addChatLine('AURA CITY', message.text || '', true);
       });
-      joined.state.players.onAdd((remote: any, sessionId: string) => {
-        if (sessionId === joined.sessionId) return;
+      const addRemotePlayer = (remote: any, sessionId: string) => {
+        if (sessionId === joined.sessionId || remotePlayers.has(sessionId)) return;
         const avatar = cloneSkeleton(player) as THREE.Group;
         avatar.traverse((object) => {
           if (!(object instanceof THREE.Mesh)) return;
@@ -1161,7 +1161,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         applyRemoteState();
         remote.onChange(applyRemoteState);
         setNetworkStatus(`Connecté · ${joined.state.players.size} joueur(s)`);
-      });
+      };
+      joined.state.players.onAdd(addRemotePlayer);
+      // Les joueurs déjà présents peuvent être inclus dans l'état initial reçu avant l'inscription du callback.
+      joined.state.players.forEach((remote: any, sessionId: string) => addRemotePlayer(remote, sessionId));
       joined.state.players.onRemove((_remote: any, sessionId: string) => {
         const avatar = remotePlayers.get(sessionId);
         if (avatar) {
