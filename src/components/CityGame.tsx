@@ -386,6 +386,11 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const pantsMaterial = new THREE.MeshStandardMaterial({ color: typeof appearance?.pantsColor === 'string' ? appearance.pantsColor : '#202a3a', roughness: 0.88 });
     const shoeMaterial = new THREE.MeshStandardMaterial({ color: typeof appearance?.shoeColor === 'string' ? appearance.shoeColor : '#f1f1ed', roughness: 0.82 });
     const hairMaterial = new THREE.MeshStandardMaterial({ color: typeof appearance?.hairColor === 'string' ? appearance.hairColor : '#29202a', roughness: 0.92 });
+    skinMaterial.name = 'aura-skin';
+    topMaterial.name = 'aura-top';
+    pantsMaterial.name = 'aura-pants';
+    shoeMaterial.name = 'aura-shoes';
+    hairMaterial.name = 'aura-hair';
     const detailMaterial = new THREE.MeshStandardMaterial({ color: '#20232b', roughness: 0.6 });
     const addPart = (geometry: THREE.BufferGeometry, material: THREE.Material, position: [number, number, number], scale?: [number, number, number]) => {
       const mesh = new THREE.Mesh(geometry, material);
@@ -621,34 +626,104 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
 
     const keys: Record<string, boolean> = {};
     let room: any = null;
-    const remotePlayers = new Map<string, THREE.Mesh>();
+    const remotePlayers = new Map<string, THREE.Group>();
+    const chatLog = document.getElementById('aura-chat-log');
+    const chatInput = document.getElementById('aura-chat-input') as HTMLInputElement | null;
+    const chatSend = document.getElementById('aura-chat-send');
+    const addChatLine = (label: string, text: string, system = false) => {
+      if (!chatLog) return;
+      const line = document.createElement('div');
+      line.className = system ? 'aura-chat-line system' : 'aura-chat-line';
+      const name = document.createElement('b');
+      name.textContent = label;
+      const message = document.createElement('span');
+      message.textContent = text;
+      line.append(name, message);
+      chatLog.appendChild(line);
+      while (chatLog.children.length > 45) chatLog.firstElementChild?.remove();
+      chatLog.scrollTop = chatLog.scrollHeight;
+    };
+    const sendChat = () => {
+      const text = chatInput?.value.trim();
+      if (!text || !room) return;
+      room.send('chat', { text });
+      if (chatInput) chatInput.value = '';
+    };
+    const onChatSend = () => sendChat();
+    const onChatKey = (event: KeyboardEvent) => {
+      if (event.key === 'Enter') { event.preventDefault(); sendChat(); }
+    };
+    chatSend?.addEventListener('click', onChatSend);
+    chatInput?.addEventListener('keydown', onChatKey);
     const serverUrl = (import.meta.env.VITE_GAME_SERVER_URL as string | undefined) || 'ws://localhost:2567';
     const network = new Client(serverUrl);
-    network.joinOrCreate('aura_city', { token: accessToken }).then((joined: any) => {
+    network.joinOrCreate('aura_city', { token: accessToken, appearance }).then((joined: any) => {
       room = joined;
-      setNetworkStatus('Connecté à AURA City');
+      setNetworkStatus(`Connecté · ${joined.state.players.size} joueur(s)`);
+      joined.onMessage('chat', (message: { username?: string; text?: string }) => {
+        addChatLine(message.username || 'Joueur', message.text || '');
+      });
+      joined.onMessage('system', (message: { text?: string }) => {
+        addChatLine('AURA CITY', message.text || '', true);
+      });
       joined.state.players.onAdd((remote: any, sessionId: string) => {
         if (sessionId === joined.sessionId) return;
-        const mesh = new THREE.Mesh(
-          new THREE.CapsuleGeometry(0.42, 0.85, 5, 10),
-          new THREE.MeshStandardMaterial({ color: 0xffb84a })
-        );
-        mesh.castShadow = true;
-        scene.add(mesh);
-        remotePlayers.set(sessionId, mesh);
-        remote.onChange(() => {
-          mesh.position.set(remote.x, 1.05, remote.z);
-          mesh.rotation.y = remote.rotation;
+        const avatar = player.clone(true);
+        avatar.traverse((object) => {
+          if (!(object instanceof THREE.Mesh)) return;
+          const original = object.material;
+          if (Array.isArray(original)) object.material = original.map(material => material.clone());
+          else object.material = original.clone();
         });
+        const nameCanvas = document.createElement('canvas');
+        nameCanvas.width = 512; nameCanvas.height = 96;
+        const nameContext = nameCanvas.getContext('2d');
+        if (nameContext) {
+          nameContext.fillStyle = 'rgba(7,10,22,.78)';
+          nameContext.beginPath(); nameContext.roundRect(8, 8, 496, 80, 22); nameContext.fill();
+          nameContext.fillStyle = '#ffffff'; nameContext.font = 'bold 38px Arial';
+          nameContext.textAlign = 'center'; nameContext.fillText(String(remote.username || 'Joueur').slice(0, 22), 256, 60);
+        }
+        const nameTexture = new THREE.CanvasTexture(nameCanvas);
+        const nameTag = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTexture, transparent: true, depthTest: false }));
+        nameTag.scale.set(2.4, 0.45, 1); nameTag.position.set(0, 2.65, 0);
+        avatar.add(nameTag);
+        scene.add(avatar);
+        remotePlayers.set(sessionId, avatar);
+        const applyRemoteState = () => {
+          avatar.position.set(remote.x, remote.y || 0, remote.z);
+          avatar.rotation.y = remote.rotation;
+          avatar.traverse((object) => {
+            if (!(object instanceof THREE.Mesh)) return;
+            const materials = Array.isArray(object.material) ? object.material : [object.material];
+            materials.forEach((material: THREE.Material) => {
+              if (!(material instanceof THREE.MeshStandardMaterial)) return;
+              if (material.name === 'aura-skin') material.color.set(remote.skinTone || '#c88962');
+              if (material.name === 'aura-top') material.color.set(remote.outfitColor || '#263b58');
+              if (material.name === 'aura-pants') material.color.set(remote.pantsColor || '#202a3a');
+              if (material.name === 'aura-shoes') material.color.set(remote.shoeColor || '#f1f1ed');
+              if (material.name === 'aura-hair') material.color.set(remote.hairColor || '#29202a');
+            });
+          });
+        };
+        applyRemoteState();
+        remote.onChange(applyRemoteState);
+        setNetworkStatus(`Connecté · ${joined.state.players.size} joueur(s)`);
       });
       joined.state.players.onRemove((_remote: any, sessionId: string) => {
-        const mesh = remotePlayers.get(sessionId);
-        if (mesh) {
-          scene.remove(mesh);
-          (mesh.geometry as THREE.BufferGeometry).dispose();
-          (mesh.material as THREE.Material).dispose();
+        const avatar = remotePlayers.get(sessionId);
+        if (avatar) {
+          scene.remove(avatar);
+          avatar.traverse(object => {
+            if (object instanceof THREE.Mesh || object instanceof THREE.Sprite) {
+              object.geometry?.dispose?.();
+              const material = object.material;
+              (Array.isArray(material) ? material : [material]).forEach((item: THREE.Material) => item.dispose());
+            }
+          });
           remotePlayers.delete(sessionId);
         }
+        setNetworkStatus(`Connecté · ${joined.state.players.size} joueur(s)`);
       });
     }).catch((error: unknown) => {
       const detail = error instanceof Error ? error.message.slice(0, 110) : 'Erreur réseau inconnue';
@@ -1033,7 +1108,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       <button id="aura-garage-select" className="garage-confirm">SORTIR CE VÉHICULE</button>
     </div>
     <div id="aura-speedometer" className="aura-speedometer">À PIED</div><div id="aura-fuel-status" className="aura-fuel-status">RÉSERVOIR · 100%</div><div className="game-minimap" aria-label="Mini-carte de la ville"><span className="map-label">AURA CITY</span><i className="map-road map-road-one"/><i className="map-road map-road-two"/><i className="map-road map-road-three"/><b id="aura-map-player" /></div>
-    <div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD · MAJ courir · ESPACE sauter · E entrer/sortir · F faire le plein · G mairie · Glisse pour tourner la caméra</span><small>{username} · {networkStatus}</small></div>
+    <div className="aura-chat-panel"><div className="aura-chat-head"><b>CHAT · AURA CITY</b><span>PROXIMITÉ VILLE</span></div><div id="aura-chat-log" className="aura-chat-log"><div className="aura-chat-line system"><b>AURA CITY</b><span>Bienvenue dans la ville. Respecte les règles RP.</span></div></div><div className="aura-chat-compose"><input id="aura-chat-input" maxLength={180} placeholder="Écrire un message..." aria-label="Message de chat"/><button id="aura-chat-send" type="button">ENVOYER</button></div></div><div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD · MAJ courir · ESPACE sauter · E entrer/sortir · F faire le plein · G mairie · Glisse pour tourner la caméra</span><small>{username} · {networkStatus}</small></div>
     <div className="touch-pad">
       <div id="aura-joystick" className="aura-joystick" aria-label="Joystick de déplacement"><span className="joystick-cross horizontal"/><span className="joystick-cross vertical"/><b id="aura-joystick-knob"/></div>
       <div className="touch-actions"><button id="move-sprint" aria-label="Courir">🏃</button><button id="move-jump" aria-label="Sauter">⬆</button><button id="aura-vehicle-toggle" aria-label="Entrer ou sortir du véhicule">🚗 Entrer</button><button id="aura-refuel-toggle" aria-label="Faire le plein">⛽ Essence</button><button id="aura-townhall-toggle" aria-label="Accéder à la mairie">🏛️ Mairie</button><button id="aura-tilt-toggle" aria-label="Activer le contrôle par inclinaison">📱 Incliner</button></div>
