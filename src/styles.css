@@ -179,3 +179,79 @@
  .touch-pad .touch-actions button{width:48px;min-width:48px;height:46px;min-height:46px}
  .aura-chat-panel{bottom:calc(170px + env(safe-area-inset-bottom))}
 }
+
+
+/* AURA RP reference dashboard: violet neon, dark glass panels and clear sections */
+:root{--blue:#8b5cf6;--cyan:#c4a5ff;--line:rgba(180,137,255,.22);--panel:#100d20}
+.top-nav{background:rgba(8,6,20,.96);border-bottom-color:#9c6dff55}
+.brand b,.nav-links a:hover{color:#b88cff}
+.brand-mark{border-color:#a879ff;background:linear-gradient(145deg,#8b45ef,#21113e)}
+.btn-primary{border-color:#a879ff;background:linear-gradient(110deg,#8b35e8,#5121b8);box-shadow:0 8px 28px #873cff35}
+.aura-dashboard{position:relative;padding:28px clamp(12px,3vw,44px) 48px;background:linear-gradient(90deg,rgba(7,6,17,.91),rgba(8,6,20,.78)),linear-gradient(0deg,#080614,#10091f),url('https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=2200&q=90') center/cover fixed;border:0}
+.dashboard-brand{text-align:center;margin:0 auto 22px;position:relative;z-index:1}
+.dashboard-logo{display:grid;gap:0;justify-items:center;text-shadow:0 0 24px #a855f7}
+.dashboard-logo span{font:italic 900 clamp(42px,6vw,76px)/.88 'Barlow Condensed';letter-spacing:-1px;color:#fff}
+.dashboard-logo small{font:italic 700 15px 'DM Sans';color:#c79bff;letter-spacing:1px}
+.dashboard-brand p{margin:9px 0 0;color:#e3d6ff;font-size:9px;font-weight:800;letter-spacing:2px}
+.dashboard-grid{max-width:1480px;grid-template-columns:1fr 1.15fr 1.25fr;grid-template-rows:300px 240px 230px auto;gap:9px}
+.dashboard-grid>.showcase-tile{border:1px solid #9c68ff9c;border-radius:10px;background-color:#100d20eF;box-shadow:0 0 0 1px #8c4dff18,0 12px 35px #03010a99,inset 0 0 28px #8a42ff0a;padding:15px}
+.dashboard-grid>.showcase-tile:after{background:linear-gradient(180deg,rgba(9,5,22,.15),rgba(8,5,19,.9))}
+.dashboard-grid .showcase-world{grid-row:auto}
+.dashboard-grid .showcase-world .showcase-image{background-image:url('https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=1300&q=90');background-position:center 55%}
+.dashboard-grid .showcase-driving .showcase-image{background-image:url('https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1100&q=90')}
+.dashboard-grid .showcase-topline{color:#d8c6ff}
+.dashboard-grid .showcase-copy>b,.dashboard-grid .tile-title{font:800 22px 'Barlow Condensed';letter-spacing:1px}
+.dashboard-grid .showcase-copy small,.dashboard-grid .tile-note{font-size:10px;line-height:1.5;color:#c0b5d5}
+.dashboard-grid .showcase-copy button,.dashboard-grid .showcase-admin>a,.dashboard-grid .showcase-inventory>button,.dashboard-grid .showcase-voice>button{background:linear-gradient(110deg,#8139dc,#4c20a5);border:1px solid #bd8cff;color:#fff;border-radius:5px}
+.dashboard-grid .showcase-character{background:radial-gradient(ellipse at 50% 35%,#54317d,#151025 72%)}
+.dashboard-grid .showcase-character .character-silhouette{top:43%;transform:translate(-50%,-50%) scale(.9)}
+.dashboard-grid .showcase-character .showcase-copy{bottom:13px}
+.showcase-login{background:linear-gradient(145deg,#1c1631,#0b0a18)!important}
+.showcase-login .tile-title{margin:12px 0 8px}
+.auth-tile-tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #ffffff20;margin-bottom:10px}
+.auth-tile-tabs button{background:transparent;border:0;border-bottom:2px solid transparent;color:#b9aecb;padding:7px;font-size:10px}
+.auth-tile-tabs button.active{border-bottom-color:#a879ff;color:white}
+.auth-tile-form{display:grid;gap:8px}
+.auth-tile-form input{width:100%;min-width:0;background:#0a0a17;border:1px solid #5b477c;border-radius:5px;color:white;padding:10px;font-size:11px;outline:none}
+.auth-tile-form input:focus{border-color:#c49bff}
+.dashboard-primary{background:linear-gradient(100deg,#873ee5,#4c24ac);border:1px solid #bd91ff;border-radius:5px;color:#fff;padding:10px;font-size:10px;font-weight:900;letter-spacing:1px}
+.dashboard-primary:disabled{opacity:.6}
+.auth-tile-message{color:#e0caff;font-size:9px;line-height:1.35}
+.showcase-inventory{background:linear-gradient(145deg,#17132a,#0a0b19)}
+.inventory-preview{display:grid;grid-template-columns:repeat(3,44px);gap:7px;margin:12px 0}
+.inventory-preview span{height:39px;display:grid;place-items:center;background:#17172c;border:1px solid #8e68ca;border-radius:5px;font-size:20px;box-shadow:inset 0 0 15px #8c4dff19}
+.showcase-inventory>button,.showcase-voice>button{display:inline-flex;align-items:center;gap:7px;padding:8px 10px;margin-top:8px;font-size:9px;font-weight:900}
+.showcase-voice{background:radial-gradient(ellipse at 35% 45%,#3b2864,#0b0a18 75%)}
+.voice-preview{display:flex;gap:12px;margin:20px 0 12px}
+.voice-preview span{width:48px;height:48px;display:grid;place-items:center;border:1px solid #a879ff;border-radius:12px;background:#20133b;font-size:23px;box-shadow:0 0 18px #9b5bff25}
+.showcase-checklist{background:linear-gradient(145deg,#191333,#090b18)}
+.showcase-checklist ul{list-style:none;padding:0;margin:8px 0;display:grid;grid-template-columns:1fr 1fr;gap:7px 12px}
+.showcase-checklist li{font-size:9px;color:#e5ddf6}
+.showcase-checklist li:before{content:'✓';color:#52e39b;font-weight:900;margin-right:6px}
+.dashboard-grid .showcase-social .showcase-copy{right:128px}
+.stats-strip{background:#0b0818;border-top:1px solid #8e5be84a;border-bottom:1px solid #8e5be84a}
+.stats-strip strong{color:#b68aff}
+.section-kicker{color:#c29aff}
+@media(max-width:900px){
+ .aura-dashboard{padding:20px 12px 32px;background-attachment:scroll}
+ .dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto;grid-auto-rows:minmax(230px,auto)}
+ .dashboard-grid>.showcase-tile{min-height:230px}
+ .dashboard-grid .showcase-world{grid-column:span 2;min-height:270px}
+ .dashboard-grid .showcase-checklist{grid-column:span 2}
+}
+@media(max-width:600px){
+ .dashboard-brand{margin-bottom:15px}
+ .dashboard-logo span{font-size:48px}
+ .dashboard-grid{grid-template-columns:minmax(0,1fr);grid-auto-rows:auto;gap:9px}
+ .dashboard-grid>.showcase-tile{min-height:225px}
+ .dashboard-grid .showcase-world,.dashboard-grid .showcase-checklist{grid-column:auto}
+ .dashboard-grid .showcase-login{min-height:300px}
+ .dashboard-grid .showcase-character{min-height:280px}
+ .dashboard-grid .showcase-social{min-height:230px}
+ .dashboard-grid .showcase-checklist ul{grid-template-columns:1fr 1fr}
+ .top-nav{height:66px;padding:0 12px}
+ .top-nav .brand{font-size:21px}
+ .nav-actions{gap:7px}
+ .nav-links{display:none}
+ .menu-toggle{display:block}
+}
