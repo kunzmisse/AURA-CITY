@@ -36,3 +36,63 @@
 .aura-camera-panel{display:none;position:absolute;z-index:8;top:76px;right:22px;width:min(330px,calc(100vw - 28px));padding:18px;background:linear-gradient(145deg,#102440f5,#06101ff7);border:1px solid #31baff88;box-shadow:0 20px 70px #000b;border-radius:8px;backdrop-filter:blur(16px);color:#eaf7ff}.aura-camera-panel.is-open{display:block}.camera-panel-head{display:flex;align-items:center;justify-content:space-between;color:#65dfff;font-size:10px;font-weight:800;letter-spacing:1.4px}.camera-panel-head button{border:0;background:none;color:#b9d9ef;font-size:19px}.aura-camera-panel>p{margin:12px 0;color:#9eb8d1;font-size:11px}.camera-mode-options{display:grid;gap:8px}.camera-mode-options button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px;background:#0a1b30;border:1px solid #31516d;color:#eaf7ff;text-align:left;border-radius:4px}.camera-mode-options button b{font-size:10px;letter-spacing:1px}.camera-mode-options button small{font-size:10px;color:#91abc2}.camera-mode-options button.is-selected{border-color:#35caff;background:#0b3760;box-shadow:inset 3px 0 #35caff}.game-top-actions{display:flex;align-items:center;gap:8px}@media(max-width:600px){.aura-camera-panel{top:68px;right:12px}.game-top-actions{gap:5px}.hud-garage,.hud-exit{padding:9px 8px;font-size:8px}}
 
 .job-mission-box{display:grid;gap:9px;margin-top:14px;padding:13px;background:#07182b;border:1px solid #2878a0;border-radius:5px}.job-mission-box>b{font-size:10px;letter-spacing:1px;color:#65dfff}.job-mission-box p{margin:0;color:#d9ecfb;font-size:11px;line-height:1.5}.job-mission-box button{padding:10px;border:1px solid #159bd1;background:#0b3760;color:#effaff;font-size:10px;font-weight:800;letter-spacing:.5px;cursor:pointer}.job-mission-box button[hidden]{display:none}.job-mission-box small{font-size:9px;line-height:1.45;color:#91abc2}
+
+
+/* AURA RP visual direction — violet neon / cinematic city showcase */
+:root{--blue:#8b5cf6;--cyan:#49dcff;--muted:#a3a0ba;--panel:#111024;--line:rgba(164,139,255,.2)}
+.btn-primary{border-color:#9c65ff;background:linear-gradient(110deg,#8b35f5,#5424c7);box-shadow:0 8px 30px #853bff40}
+.btn-primary:hover{box-shadow:0 10px 38px #9b55ff70}
+.brand b,.hero h1 em,.section-heading h2 em,.join-section h2 em,.auth-modal h2 em,.admin-section h2 em{color:#a879ff}
+.brand-mark{border-color:#9c65ff;background:linear-gradient(145deg,#8b35f5,#160d36)}
+.live-dot{background:#a879ff;box-shadow:0 0 12px #a879ff}
+.hero{background-image:linear-gradient(90deg,rgba(5,5,18,.94) 0%,rgba(5,5,18,.65) 43%,rgba(5,5,18,.05) 100%),linear-gradient(0deg,#050914 0%,transparent 25%),url('https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=2200&q=90');background-position:center 55%}
+.aura-showcase{padding:90px 7vw 100px;background:radial-gradient(ellipse at 50% 0%,#28134b 0%,#090817 48%,#050914 100%);border-top:1px solid #a879ff24;border-bottom:1px solid #a879ff24}
+.showcase-heading{display:flex;align-items:end;justify-content:space-between;gap:30px;margin:0 auto 32px;max-width:1450px}
+.showcase-heading h2{font:900 clamp(42px,5.4vw,70px)/.86 'Barlow Condensed';margin:12px 0 0;letter-spacing:-.8px}
+.showcase-heading h2 em{font-style:normal;color:#a879ff}
+.showcase-heading p{max-width:330px;color:#a8a2bf;font-size:12px;line-height:1.8;margin:0 0 4px}
+.showcase-grid{max-width:1450px;margin:auto;display:grid;grid-template-columns:1.35fr 1fr 1fr;grid-template-rows:250px 250px;gap:12px}
+.showcase-tile{position:relative;overflow:hidden;isolation:isolate;border:1px solid #b69aff35;background:linear-gradient(145deg,#17132d,#0a0c1a);padding:19px;box-shadow:0 12px 35px #0005;border-radius:8px}
+.showcase-tile:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(5,5,18,.18),rgba(5,5,18,.94));pointer-events:none}
+.showcase-world{grid-row:span 2}
+.showcase-image{position:absolute;inset:0;z-index:-2;background-size:cover;background-position:center}
+.showcase-world .showcase-image{background-image:url('https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=1200&q=90');background-position:52% center}
+.showcase-driving .showcase-image{background-image:url('https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1000&q=85');background-position:center 60%}
+.showcase-topline{display:flex;align-items:center;justify-content:space-between;color:#c5b9e8;font-size:8px;font-weight:800;letter-spacing:1.6px}
+.showcase-live{color:#d5c7ff}.showcase-live i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#a879ff;box-shadow:0 0 10px #a879ff;margin-right:7px}
+.showcase-copy{position:absolute;left:20px;right:20px;bottom:19px;display:grid;gap:8px}
+.showcase-copy>b,.tile-title{font:800 25px 'Barlow Condensed';letter-spacing:1px;color:#fff}
+.showcase-copy small,.tile-note{font-size:10px;color:#b8b2ca;line-height:1.55;max-width:340px}
+.showcase-copy button,.showcase-admin>a{justify-self:start;display:inline-flex;align-items:center;gap:8px;border:1px solid #a879ff9c;background:#7639d8d9;color:white;padding:10px 13px;font-size:9px;font-weight:800;letter-spacing:1px;margin-top:5px}
+.showcase-character{background:radial-gradient(ellipse at 50% 38%,#493078,#15112a 70%)}
+.showcase-tag{color:#d2aaff}
+.character-silhouette{position:absolute;left:50%;top:52%;width:115px;height:150px;transform:translate(-50%,-50%);filter:drop-shadow(0 10px 24px #a65cff55)}
+.avatar-head{position:absolute;left:42px;top:2px;width:32px;height:38px;border-radius:46% 46% 42% 42%;background:linear-gradient(90deg,#a96f58,#e2aa83)}
+.avatar-body{position:absolute;left:23px;top:40px;width:70px;height:73px;border-radius:23px 23px 10px 10px;background:linear-gradient(90deg,#171626,#292044 50%,#100e1c);border-top:3px solid #b38cff}
+.avatar-legs{position:absolute;left:29px;top:106px;width:58px;height:43px;background:linear-gradient(90deg,#222235 48%,transparent 49%,transparent 52%,#222235 53%);border-radius:0 0 8px 8px}
+.showcase-character .showcase-copy{bottom:15px}
+.showcase-admin{background:linear-gradient(145deg,#1c1640,#0a1020)}
+.showcase-admin>.showcase-topline svg,.showcase-jobs>.showcase-topline svg,.showcase-social>.showcase-topline svg{color:#b48aff}
+.tile-title{display:block;margin:18px 0 12px}
+.mini-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.mini-metrics div{padding:10px 8px;background:#ffffff0b;border:1px solid #b69aff20;display:grid;gap:5px}
+.mini-metrics small{font-size:7px;letter-spacing:1px;color:#a8a0bd}
+.mini-metrics strong{font:800 25px 'Barlow Condensed';color:#fff}
+.showcase-admin .tile-note{display:block;margin-top:11px}
+.showcase-admin>a{margin-top:10px}
+.showcase-driving{background:#171326}
+.showcase-status{font-size:8px;letter-spacing:1px;color:#d4a9ff}
+.showcase-jobs{background:linear-gradient(145deg,#17152c,#0b1220)}
+.job-preview{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.job-preview>span{display:grid;grid-template-columns:23px 1fr;align-items:center;padding:8px;background:#ffffff09;border:1px solid #b69aff20;font-size:14px}
+.job-preview b{font-size:10px;color:#fff}.job-preview small{grid-column:2;font-size:8px;color:#a8a2ba}
+.showcase-jobs .tile-note{display:block;margin-top:10px}
+.showcase-social{background:radial-gradient(ellipse at 30% 50%,#38265b,#0c1020 70%)}
+.phone-preview{position:absolute;right:22px;top:45px;width:104px;height:155px;border:3px solid #9a8ab9;border-radius:17px;background:linear-gradient(160deg,#151b35,#090e1e);padding:13px 8px 8px;box-shadow:0 8px 25px #0009;transform:rotate(5deg)}
+.phone-speaker{position:absolute;top:5px;left:38px;width:23px;height:3px;border-radius:5px;background:#a49bb9}
+.phone-preview>b{display:block;text-align:center;font-size:8px;margin:5px 0 12px;color:#e8dcff}
+.phone-apps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 4px;text-align:center}
+.phone-apps span{font-size:14px}.phone-apps small{display:block;font-size:6px;color:#c2bad5}
+.showcase-social .showcase-copy{right:130px;bottom:25px}
+@media(max-width:900px){.showcase-grid{grid-template-columns:1fr 1fr;grid-template-rows:250px 230px 230px}.showcase-world{grid-row:span 2}.showcase-heading{align-items:flex-start;flex-direction:column;gap:12px}}
+@media(max-width:600px){.aura-showcase{padding:65px 5vw}.showcase-grid{grid-template-columns:1fr;grid-template-rows:290px 240px 220px 240px 250px 230px}.showcase-world{grid-row:auto}.showcase-heading h2{font-size:52px}.showcase-social .showcase-copy{right:130px}}
