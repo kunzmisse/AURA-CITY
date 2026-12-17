@@ -554,7 +554,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         }
       });
     }).catch((error: unknown) => {
-      setNetworkStatus('Mode local — serveur multijoueur indisponible');
+      const detail = error instanceof Error ? error.message.slice(0, 110) : 'Erreur réseau inconnue';
+      setNetworkStatus(`Multijoueur indisponible · ${detail}`);
       console.error('AURA multiplayer connection failed', error);
     });
     const onKeyDown = (e: KeyboardEvent) => {
@@ -809,15 +810,15 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           rotation: player.rotation.y, moving: direction.lengthSq() > 0
         });
       }
-      const cameraDistance = 6.5;
+      const cameraDistance = 5.2;
       const cameraFocus = driving ? vehicle.position : player.position;
       const target = new THREE.Vector3(
         cameraFocus.x + Math.sin(cameraYaw) * cameraDistance,
-        2.55 + cameraPitch,
+        cameraFocus.y + 1.95 + cameraPitch,
         cameraFocus.z + Math.cos(cameraYaw) * cameraDistance
       );
       camera.position.lerp(target, 1 - Math.pow(0.001, delta));
-      camera.lookAt(cameraFocus.x, driving ? 0.95 : 1.15, cameraFocus.z);
+      camera.lookAt(cameraFocus.x, driving ? 1.05 : 1.3, cameraFocus.z);
       renderer.render(scene, camera);
     };
     animate();
