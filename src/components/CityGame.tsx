@@ -716,7 +716,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           scene.remove(avatar);
           avatar.traverse(object => {
             if (object instanceof THREE.Mesh) {
-              object.geometry.dispose();
+              // Avatar clones share geometry with the local model; only dispose cloned materials.
               const material = object.material;
               (Array.isArray(material) ? material : [material]).forEach((item: THREE.Material) => item.dispose());
             } else if (object instanceof THREE.Sprite) {
