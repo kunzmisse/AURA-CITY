@@ -1089,7 +1089,19 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         }
       });
       room?.leave();
-      remotePlayers.forEach(mesh => { scene.remove(mesh); mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); });
+      remotePlayers.forEach(avatar => {
+        scene.remove(avatar);
+        avatar.traverse(object => {
+          if (object instanceof THREE.Mesh) {
+            object.geometry.dispose();
+            const material = object.material;
+            (Array.isArray(material) ? material : [material]).forEach(item => item.dispose());
+          } else if (object instanceof THREE.Sprite) {
+            object.material.map?.dispose();
+            object.material.dispose();
+          }
+        });
+      });
       renderer.dispose();
       renderer.domElement.remove();
     };
