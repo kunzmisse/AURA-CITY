@@ -973,6 +973,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     let localVoiceStream: MediaStream | null = null;
     const voicePeers = new Map<string, RTCPeerConnection>();
     const voiceAudio = new Map<string, HTMLAudioElement>();
+    const pendingVoiceCandidates = new Map<string, RTCIceCandidateInit[]>();
     let syncVoicePeers = () => {};
     let cleanupVoice = () => {};
     const closeVoicePeer = (sessionId: string, notify = false) => {
@@ -1145,8 +1146,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           const peer = createPeer(remoteId);
           if (signal.description) {
             await peer.setRemoteDescription(signal.description);
+            const pending = pendingVoiceCandidates.get(remoteId) || []; pendingVoiceCandidates.delete(remoteId);
+            for (const candidate of pending) await peer.addIceCandidate(candidate);
             if (signal.description.type === 'offer') { const answer = await peer.createAnswer(); await peer.setLocalDescription(answer); sendSignal(remoteId, { description: peer.localDescription }); }
-          } else if (signal.candidate) { await peer.addIceCandidate(signal.candidate); }
+          } else if (signal.candidate) { if (peer.remoteDescription) await peer.addIceCandidate(signal.candidate); else pendingVoiceCandidates.set(remoteId, [...(pendingVoiceCandidates.get(remoteId) || []), signal.candidate]); }
         } catch (error) { console.warn('AURA voice signaling error', error); closeVoicePeer(remoteId); }
       };
       joined.onMessage('voice-signal', onVoiceSignal);
@@ -1236,6 +1239,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       // Les joueurs déjà présents peuvent être inclus dans l'état initial reçu avant l'inscription du callback.
       joined.state.players.forEach((remote: any, sessionId: string) => addRemotePlayer(remote, sessionId));
       joined.state.players.onRemove((_remote: any, sessionId: string) => {
+        closeVoicePeer(sessionId, true);
+        pendingVoiceCandidates.delete(sessionId);
         const avatar = remotePlayers.get(sessionId);
         if (avatar) {
           scene.remove(avatar);
