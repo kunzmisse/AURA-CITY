@@ -98,6 +98,24 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     body.position.y = 1.05;
     body.castShadow = true;
     player.add(body);
+
+    const pantsMaterial = new THREE.MeshStandardMaterial({ color: typeof appearance?.pantsColor === 'string' ? appearance.pantsColor : '#26364d', roughness: 0.82 });
+    const shoeMaterial = new THREE.MeshStandardMaterial({ color: typeof appearance?.shoeColor === 'string' ? appearance.shoeColor : '#111827', roughness: 0.75 });
+    for (const side of [-1, 1]) {
+      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.145, 0.62, 4, 8), pantsMaterial);
+      leg.position.set(side * 0.19, 0.43, 0);
+      leg.castShadow = true;
+      player.add(leg);
+      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.14, 0.38), shoeMaterial);
+      shoe.position.set(side * 0.19, 0.1, 0.07);
+      shoe.castShadow = true;
+      player.add(shoe);
+      const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.52, 4, 8), new THREE.MeshStandardMaterial({ color: typeof appearance?.skinTone === 'string' ? appearance.skinTone : '#d7e9ff' }));
+      arm.position.set(side * 0.43, 1.12, 0);
+      arm.rotation.z = side * -0.12;
+      arm.castShadow = true;
+      player.add(arm);
+    }
     const head = new THREE.Mesh(
       new THREE.SphereGeometry(0.27, 16, 16),
       new THREE.MeshStandardMaterial({ color: typeof appearance?.skinTone === 'string' ? appearance.skinTone : '#d7e9ff' })
