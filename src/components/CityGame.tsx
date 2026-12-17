@@ -81,15 +81,51 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         building.receiveShadow = true;
         scene.add(building);
 
-        const windows = new THREE.Mesh(
-          new THREE.BoxGeometry(width * 0.72, 0.12, 0.08),
-          new THREE.MeshBasicMaterial({ color: 0x42bfff })
-        );
-        for (let wy = 2.2; wy < height - 1; wy += 2.4) {
-          const strip = windows.clone();
-          strip.position.set(bx, wy, bz + depth / 2 + 0.045);
-          scene.add(strip);
+        // Façades détaillées : fenêtres en grille, encadrements, corniche et enseigne lumineuse.
+        const windowMat = new THREE.MeshStandardMaterial({
+          color: 0x7edcff, emissive: 0x1678aa, emissiveIntensity: 0.48,
+          metalness: 0.25, roughness: 0.3
+        });
+        const frameMat = new THREE.MeshStandardMaterial({ color: 0x101c2c, metalness: 0.45, roughness: 0.5 });
+        const columns = Math.max(2, Math.floor(width / 1.35));
+        const rows = Math.max(2, Math.floor((height - 2) / 2.15));
+        const windowWidth = Math.min(0.78, (width - 1) / columns * 0.62);
+        for (let row = 0; row < rows; row++) {
+          const wy = 1.55 + row * 2.05;
+          if (wy > height - 1.1) continue;
+          for (let col = 0; col < columns; col++) {
+            const wx = bx - width / 2 + (col + 0.5) * width / columns;
+            const pane = new THREE.Mesh(new THREE.BoxGeometry(windowWidth, 0.92, 0.07), windowMat);
+            pane.position.set(wx, wy, bz + depth / 2 + 0.055);
+            scene.add(pane);
+            const sill = new THREE.Mesh(new THREE.BoxGeometry(windowWidth + 0.12, 0.09, 0.12), frameMat);
+            sill.position.set(wx, wy - 0.51, bz + depth / 2 + 0.07);
+            scene.add(sill);
+          }
         }
+        // Fenêtres latérales pour donner du volume aux rues vues en mouvement.
+        for (let row = 0; row < rows; row++) {
+          const wy = 1.55 + row * 2.05;
+          if (wy > height - 1.1) continue;
+          for (let col = 0; col < Math.max(1, Math.floor(depth / 2)); col++) {
+            const wz = bz - depth / 2 + (col + 0.5) * depth / Math.max(1, Math.floor(depth / 2));
+            const pane = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.92, 0.72), windowMat);
+            pane.position.set(bx + width / 2 + 0.055, wy, wz);
+            scene.add(pane);
+          }
+        }
+        const cornice = new THREE.Mesh(new THREE.BoxGeometry(width + 0.35, 0.28, depth + 0.35), frameMat);
+        cornice.position.set(bx, height + 0.12, bz);
+        scene.add(cornice);
+        const rooftop = new THREE.Mesh(new THREE.BoxGeometry(width * 0.38, 0.65, depth * 0.34), buildingMats[1]);
+        rooftop.position.set(bx - width * 0.18, height + 0.48, bz);
+        scene.add(rooftop);
+        const sign = new THREE.Mesh(
+          new THREE.BoxGeometry(Math.min(width * 0.72, 3.2), 0.48, 0.12),
+          new THREE.MeshBasicMaterial({ color: 0x087bff })
+        );
+        sign.position.set(bx, 1.05, bz + depth / 2 + 0.09);
+        scene.add(sign);
       }
     }
 
