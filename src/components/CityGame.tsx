@@ -350,6 +350,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       if (driving) return;
       if (garagePanel) garagePanel.classList.toggle('is-open');
     };
+    const closeGarage = () => garagePanel?.classList.remove('is-open');
     const previousVehicle = () => applyVehicleSelection(selectedVehicleIndex - 1);
     const nextVehicle = () => applyVehicleSelection(selectedVehicleIndex + 1);
     const selectGarageVehicle = () => {
@@ -361,7 +362,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       if (garageToggle) garageToggle.textContent = 'GARAGE · ' + vehicleCatalog[selectedVehicleIndex].name;
     };
     garageToggle?.addEventListener('click', toggleGarage);
-    garageClose?.addEventListener('click', () => garagePanel?.classList.remove('is-open'));
+    garageClose?.addEventListener('click', closeGarage);
     garagePrevious?.addEventListener('click', previousVehicle);
     garageNext?.addEventListener('click', nextVehicle);
     garageSelect?.addEventListener('click', selectGarageVehicle);
@@ -497,7 +498,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       jumpButton?.removeEventListener('pointerdown', jumpTouch);
       vehicleButton?.removeEventListener('click', toggleVehicle);
       garageToggle?.removeEventListener('click', toggleGarage);
-      garageClose?.removeEventListener('click', () => garagePanel?.classList.remove('is-open'));
+      garageClose?.removeEventListener('click', closeGarage);
       garagePrevious?.removeEventListener('click', previousVehicle);
       garageNext?.removeEventListener('click', nextVehicle);
       garageSelect?.removeEventListener('click', selectGarageVehicle);
