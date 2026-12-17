@@ -75,16 +75,23 @@ export default function App() {
       try {
         if (adminTab === 'Vue générale') {
           const data = await adminRequest<AdminOverview>(session, '/admin/overview');
-          if (active) setAdminOverview(data);
+          if (active) {
+            if (!data || typeof data !== 'object') throw new Error('Réponse invalide du serveur pour la vue générale.');
+            setAdminOverview(data);
+          }
         } else if (adminTab === 'Joueurs' || adminTab === 'Modération') {
           const data = await adminRequest<AdminPlayer[]>(session, '/admin/players');
           if (active) {
+            if (!Array.isArray(data)) throw new Error('Le serveur a renvoyé une liste de joueurs invalide. Vérifie la migration admin Supabase.');
             setAdminPlayers(data);
             if (!moderationTarget && data.length) setModerationTarget(data[0].id);
           }
         } else if (adminTab === 'Signalements') {
           const data = await adminRequest<AdminReport[]>(session, '/admin/reports');
-          if (active) setAdminReports(data);
+          if (active) {
+            if (!Array.isArray(data)) throw new Error('Le serveur a renvoyé une liste de signalements invalide. Vérifie la migration admin Supabase.');
+            setAdminReports(data);
+          }
         }
       } catch (error) {
         if (active) setAdminError(error instanceof Error ? error.message : 'Chargement administrateur impossible.');
