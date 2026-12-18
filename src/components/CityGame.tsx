@@ -1085,13 +1085,16 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       if (error) { if (jobStatus) jobStatus.textContent = 'Base métiers non installée : exécute la migration Supabase 0003.'; return; }
       if (jobStatus) jobStatus.textContent = data ? `Métier actuel : ${data.job_title}` : 'Aucun métier attribué pour le moment.';
     };
+    let missionTarget: { x: number; z: number; label: string } | null = null;
+    let missionReached = false;
+    let missionBeacon: THREE.Group | null = null;
     const missionStatus = document.getElementById('aura-mission-status');
     const missionStart = document.getElementById('aura-mission-start');
     const missionComplete = document.getElementById('aura-mission-complete');
     const refreshMissionState = async () => {
       if (!supabase || !missionStatus) return;
       const [missionResult, walletResult] = await Promise.all([
-        supabase.from('job_missions').select('mission_title,reward').eq('status','active').maybeSingle(),
+        supabase.from('job_missions').select('mission_title,reward,job_code').eq('status','active').maybeSingle(),
         supabase.from('player_wallets').select('balance').maybeSingle()
       ]);
       const setupError = missionResult.error || walletResult.error;
@@ -1103,11 +1106,20 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
       const mission = missionResult.data;
       const wallet = walletResult.data;
+      const destinations: Record<string, { x: number; z: number; label: string }> = {
+        delivery: { x: 27, z: -23, label: 'Station-service · quartier sud' },
+        taxi: { x: -29, z: 22.5, label: 'Mairie · centre-ville' },
+        mechanic: { x: 27, z: -23, label: 'Station-service · quartier sud' },
+        medic: { x: -29, z: 22.5, label: 'Mairie · centre-ville' },
+        police: { x: 0, z: 0, label: 'Place centrale' }
+      };
+      missionTarget = mission ? destinations[mission.job_code] ?? destinations.police : null;
+      missionReached = false;
       missionStatus.textContent = mission
-        ? `Mission en cours : ${mission.mission_title} · récompense ${mission.reward} AURA · portefeuille ${wallet?.balance ?? 0} AURA`
-        : `Aucune mission en cours · portefeuille ${wallet?.balance ?? 0} AURA`;
+        ? `Objectif : rejoins ${missionTarget?.label ?? 'le point indiqué'} · Récompense : ${mission.reward} AURA · Portefeuille : ${wallet?.balance ?? 0} AURA`
+        : `Aucune mission en cours · Portefeuille : ${wallet?.balance ?? 0} AURA`;
       if (missionStart) missionStart.hidden = Boolean(mission);
-      if (missionComplete) missionComplete.hidden = !mission;
+      if (missionComplete) missionComplete.hidden = true;
     };
     const startMission = async () => {
       if (!supabase || !missionStatus) return;
@@ -1122,6 +1134,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       const { data, error } = await supabase.rpc('aura_complete_job_mission');
       if (error) { missionStatus.textContent = error.message; return; }
       const result = Array.isArray(data) ? data[0] : data;
+      missionTarget = null;
+      missionReached = false;
       missionStatus.textContent = `Mission terminée ! +${result?.earned ?? 0} AURA · Solde : ${result?.wallet_balance ?? 0} AURA`;
       await refreshMissionState();
     };
@@ -1155,6 +1169,14 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     townHallButton?.addEventListener('click', toggleTownHall);
     document.getElementById('aura-townhall-close')?.addEventListener('click', () => townHallPanel?.classList.remove('is-open'));
     const stationPosition = new THREE.Vector3(27, 0, -23);
+    missionBeacon = new THREE.Group();
+    const beaconRing = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.16, 8, 40), new THREE.MeshBasicMaterial({ color: 0x55e6ff, transparent: true, opacity: 0.95 }));
+    beaconRing.rotation.x = Math.PI / 2;
+    const beaconCore = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.7, 3.2, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0x55e6ff, transparent: true, opacity: 0.28, side: THREE.DoubleSide }));
+    beaconCore.position.y = 1.7;
+    missionBeacon.add(beaconRing, beaconCore);
+    missionBeacon.visible = false;
+    scene.add(missionBeacon);
     const refuelVehicle = () => {
       const atStation = vehicle.position.distanceTo(stationPosition) < 8;
       if (!driving || !atStation || Math.abs(vehicleSpeed) > 0.8) {
@@ -1916,6 +1938,15 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       const direction = new THREE.Vector3(side, 0, forward);
       const sprinting = keys.shift || touch.sprint;
       const currentPosition = driving ? vehicle.position : player.position;
+      if (missionBeacon && missionTarget) {
+        missionBeacon.visible = true;
+        missionBeacon.position.set(missionTarget.x, 0.12 + Math.sin(clock.elapsedTime * 2.4) * 0.12, missionTarget.z);
+        if (!missionReached && currentPosition.distanceTo(new THREE.Vector3(missionTarget.x, currentPosition.y, missionTarget.z)) < 5) {
+          missionReached = true;
+          if (missionStatus) missionStatus.textContent = `Objectif atteint : ${missionTarget.label}. Tu peux valider ta mission.`;
+          if (missionComplete) { missionComplete.hidden = false; missionComplete.textContent = 'VALIDER LA MISSION'; }
+        }
+      } else if (missionBeacon) missionBeacon.visible = false;
       const nearTownHall = !driving && currentPosition.distanceTo(townHallPosition) < 8;
       if (townHallButton) {
         townHallButton.textContent = nearTownHall ? '🏛️ Ouvrir la mairie' : '🏛️ Mairie';
