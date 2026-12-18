@@ -1933,17 +1933,13 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     let musicContext: AudioContext | null = null;
     let musicNodes: OscillatorNode[] = [];
     let musicGain: GainNode | null = null;
-    const toggleAmbientMusic = async () => {
-      if (musicContext && musicContext.state === 'running') {
-        musicGain?.gain.setTargetAtTime(0, musicContext.currentTime, 0.35);
-        await musicContext.suspend();
-        if (musicButton) musicButton.textContent = '♫';
-        return;
-      }
+    let musicStarted = false;
+    const startAmbientMusic = async () => {
       const AudioContextClass = window.AudioContext;
       if (!AudioContextClass) { if (musicButton) musicButton.textContent = '♪'; return; }
       musicContext ??= new AudioContextClass();
-      await musicContext.resume();
+      try { await musicContext.resume(); } catch { return; }
+      if (musicStarted) return;
       if (musicNodes.length === 0) {
         musicGain = musicContext.createGain();
         musicGain.gain.value = 0;
@@ -1961,10 +1957,24 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         });
       }
       musicGain?.gain.setTargetAtTime(0.13, musicContext.currentTime, 1.2);
+      musicStarted = true;
       if (musicButton) musicButton.textContent = '♫ ON';
     };
+    const toggleAmbientMusic = async () => {
+      if (musicStarted && musicContext?.state === 'running') {
+        musicGain?.gain.setTargetAtTime(0, musicContext.currentTime, 0.35);
+        musicStarted = false;
+        if (musicButton) musicButton.textContent = '♫';
+        return;
+      }
+      await startAmbientMusic();
+    };
     const onMusicClick = () => { void toggleAmbientMusic(); };
+    const unlockMusicOnFirstTouch = () => { void startAmbientMusic(); };
     musicButton?.addEventListener('click', onMusicClick);
+    window.addEventListener('pointerdown', unlockMusicOnFirstTouch, { once: true, capture: true });
+    window.addEventListener('keydown', unlockMusicOnFirstTouch, { once: true, capture: true });
+    void startAmbientMusic();
     const jumpButton = document.getElementById('move-jump');
     const jumpTouch = () => { if (grounded) { verticalVelocity = 6.2; grounded = false; } };
     jumpButton?.addEventListener('pointerdown', jumpTouch);
@@ -2191,6 +2201,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       musicNodes.forEach(node => { try { node.stop(); } catch { /* déjà arrêté */ } });
       void musicContext?.close();
       musicButton?.removeEventListener('click', onMusicClick);
+      window.removeEventListener('pointerdown', unlockMusicOnFirstTouch, true);
+      window.removeEventListener('keydown', unlockMusicOnFirstTouch, true);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('resize', resize);
