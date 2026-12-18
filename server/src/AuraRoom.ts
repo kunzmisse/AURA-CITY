@@ -47,18 +47,27 @@ export class AuraRoom extends Room<WorldState> {
     const supabaseUrl = process.env.SUPABASE_URL;
     const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
     if (!supabaseUrl || !supabaseAnonKey) throw new Error("Configuration Supabase serveur manquante.");
-    // La table profiles applique RLS : la requête doit porter le JWT du joueur.
-    const userClient = createClient(supabaseUrl, supabaseAnonKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-      global: { headers: { Authorization: `Bearer ${options.token}` } },
-    });
-    const { data: profile, error: profileError } = await userClient.from("profiles")
-      .select("id, username").eq("id", data.user.id).maybeSingle();
-    if (profileError) throw new Error("Impossible de lire le profil joueur : " + profileError.message);
-    if (!profile) {
-      throw new Error("Profil joueur introuvable dans Supabase pour ce compte. Vérifie que la ligne existe dans public.profiles.");
+    // Le JWT Supabase valide est la preuve d'identité. Le profil est facultatif :
+    // un retard de trigger ou une colonne absente ne doit pas empêcher l'entrée en ville.
+    let profileUsername: unknown = null;
+    try {
+      const userClient = createClient(supabaseUrl, supabaseAnonKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+        global: { headers: { Authorization: `Bearer ${options.token}` } },
+      });
+      const { data: profile, error: profileError } = await userClient.from("profiles")
+        .select("username").eq("id", data.user.id).maybeSingle();
+      if (profileError) {
+        console.warn("[AURA auth] Profil indisponible, utilisation du nom de secours :", profileError.message);
+      } else {
+        profileUsername = profile?.username;
+      }
+    } catch (profileError) {
+      console.warn("[AURA auth] Lecture du profil ignorée :", profileError);
     }
-    const username = String(profile.username ?? data.user.user_metadata?.username ?? data.user.email?.split("@")[0] ?? "Joueur");
+    const metadata = data.user.user_metadata ?? {};
+    const username = String(profileUsername ?? metadata.username ?? metadata.name ?? data.user.email?.split("@")[0] ?? "Joueur").trim().slice(0, 24) || "Joueur";
+    console.log("[AURA auth] Joueur authentifié :", data.user.id, username);
     return { id: data.user.id, username };
   }
 
@@ -85,6 +94,7 @@ export class AuraRoom extends Room<WorldState> {
     player.z = (Math.random() - 0.5) * 8;
     this.state.players.set(client.sessionId, player);
     onlinePlayers += 1;
+    console.log("[AURA room] Joueur connecté :", auth.username, "· en ligne :", onlinePlayers);
     client.send("welcome", { sessionId: client.sessionId, online: this.clients.length });
     this.broadcast("system", { text: auth.username + " a rejoint AURA City." }, { except: client });
   }
@@ -94,6 +104,7 @@ export class AuraRoom extends Room<WorldState> {
     if (player) this.broadcast("system", { text: player.username + " a quitté la ville." });
     this.state.players.delete(client.sessionId);
     onlinePlayers = Math.max(0, onlinePlayers - 1);
+    console.log("[AURA room] Joueur déconnecté · en ligne :", onlinePlayers);
     this.lastInput.delete(client.sessionId);
     this.lastChat.delete(client.sessionId);
   }
