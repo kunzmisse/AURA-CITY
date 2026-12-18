@@ -128,14 +128,35 @@ const httpServer = createServer(async (req, res) => {
       sendJson(res, denied ? 403 : 400, { error: denied ? "Accès administrateur requis." : error.message });
       return;
     }
+    let responseData: unknown = data;
+    // Some deployed PostgREST schemas may expose an older JSONB return shape.
+    // The RPC still performs the SECURITY DEFINER admin check before this fallback.
+    if (url.pathname === "/admin/players" && !Array.isArray(responseData)) {
+      const wrapped = responseData && typeof responseData === "object" ? responseData as Record<string, unknown> : {};
+      const nested = wrapped.players ?? wrapped.items ?? wrapped.rows ?? wrapped.data;
+      if (Array.isArray(nested)) {
+        responseData = nested;
+      } else {
+        const { data: rows, error: rowsError } = await userClient
+          .from("profiles")
+          .select("id,email,username,role,cash,bank,level,job,created_at")
+          .order("created_at", { ascending: false })
+          .range(Math.max(0, Number(url.searchParams.get("offset") ?? 0) || 0), Math.max(0, Number(url.searchParams.get("offset") ?? 0) || 0) + 49);
+        if (rowsError) {
+          sendJson(res, 400, { error: "Liste des joueurs indisponible : " + rowsError.message });
+          return;
+        }
+        responseData = (rows ?? []).map((row) => ({ ...row, email: row.email ?? "" }));
+      }
+    }
     const resultShape = {
       functionName,
-      dataType: data === null ? "null" : Array.isArray(data) ? "array" : typeof data,
-      dataKeys: data && typeof data === "object" && !Array.isArray(data) ? Object.keys(data as Record<string, unknown>) : [],
-      isArray: Array.isArray(data),
+      dataType: responseData === null ? "null" : Array.isArray(responseData) ? "array" : typeof responseData,
+      dataKeys: responseData && typeof responseData === "object" && !Array.isArray(responseData) ? Object.keys(responseData as Record<string, unknown>) : [],
+      isArray: Array.isArray(responseData),
     };
     console.log("[admin] RPC response", JSON.stringify(resultShape));
-    sendJson(res, 200, { data });
+    sendJson(res, 200, { data: responseData });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Erreur serveur.";
     sendJson(res, 400, { error: message });
