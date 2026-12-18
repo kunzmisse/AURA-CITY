@@ -1410,7 +1410,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         cleanupVoice();
       musicNodes.forEach(node => { try { node.stop(); } catch { /* déjà arrêté */ } });
       void musicContext?.close();
-      musicButton?.removeEventListener('click', toggleAmbientMusic);
+      musicButton?.removeEventListener('click', onMusicClick);
       });
       joined.onError((code: number, message: string) => {
         setNetworkStatus(`Erreur multijoueur · ${message || code}`);
@@ -1936,7 +1936,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         if (musicButton) musicButton.textContent = '♫';
         return;
       }
-      const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      const AudioContextClass = window.AudioContext;
       if (!AudioContextClass) { if (musicButton) musicButton.textContent = '♪'; return; }
       musicContext ??= new AudioContextClass();
       await musicContext.resume();
@@ -1959,7 +1959,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       musicGain?.gain.setTargetAtTime(0.13, musicContext.currentTime, 1.2);
       if (musicButton) musicButton.textContent = '♫ ON';
     };
-    musicButton?.addEventListener('click', () => { void toggleAmbientMusic(); });
+    const onMusicClick = () => { void toggleAmbientMusic(); };
+    musicButton?.addEventListener('click', onMusicClick);
     const jumpButton = document.getElementById('move-jump');
     const jumpTouch = () => { if (grounded) { verticalVelocity = 6.2; grounded = false; } };
     jumpButton?.addEventListener('pointerdown', jumpTouch);
