@@ -1,6 +1,5 @@
--- AURA RP: align the admin player list with the existing French-named profiles columns.
--- Safe to run after 202612170002_aura_admin_api.sql.
--- Keeps the caller JWT and the database-side admin check; no service-role access.
+-- AURA RP: admin player list aligned with the actual profiles schema.
+-- Keeps the caller JWT and database-side admin check; no service-role access.
 
 create or replace function public.aura_admin_list_players(
   p_limit integer default 50,
@@ -21,12 +20,12 @@ begin
   from (
     select
       p.id,
-      coalesce(u.email, '') as email,
-      p."nom d'utilisateur" as username,
+      coalesce(u.email, p.email, '') as email,
+      p.username,
       p.role,
       p.cash,
-      p.banque as bank,
-      p.niveau as level,
+      p.bank,
+      p.level,
       p.job,
       p.created_at
     from public.profiles p
