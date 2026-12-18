@@ -1,6 +1,6 @@
 -- AURA RP: ensure every Supabase Auth signup gets a matching game profile.
--- Safe to apply to the existing project: keeps existing profiles and roles unchanged.
--- Also backfills Auth users created before this trigger existed.
+-- Uses the actual schema in this project: id, email, username, role, cash, level.
+-- Keeps existing profiles and roles unchanged; backfills only missing profiles.
 
 create or replace function public.aura_create_profile_for_new_user()
 returns trigger
@@ -17,7 +17,7 @@ begin
     'Joueur'
   );
 
-  insert into public.profiles (id, email, "nom d'utilisateur")
+  insert into public.profiles (id, email, username)
   values (new.id, coalesce(new.email, ''), chosen_username)
   on conflict (id) do nothing;
 
@@ -31,7 +31,7 @@ create trigger aura_on_auth_user_created
   for each row execute function public.aura_create_profile_for_new_user();
 
 -- Backfill only missing profiles; never overwrite existing player data or staff roles.
-insert into public.profiles (id, email, "nom d'utilisateur")
+insert into public.profiles (id, email, username)
 select
   u.id,
   coalesce(u.email, ''),
