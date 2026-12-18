@@ -1454,35 +1454,54 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           if (joined.sessionId.localeCompare(sessionId) < 0 && !voicePeers.has(sessionId)) void sendOffer(sessionId).catch(error => console.warn('AURA voice offer failed', error));
         });
       };
-      let voicePointerHeld = false;
+      let voiceEnabled = false;
+      let voiceRequestPending = false;
       const startTalking = async (event: Event) => {
         event.preventDefault();
-        voicePointerHeld = true;
-        if (event instanceof PointerEvent) voiceButton?.setPointerCapture(event.pointerId);
-        if (!localVoiceStream) {
-          if (!navigator.mediaDevices?.getUserMedia) { setVoiceLabel('Micro indisponible'); return; }
-          try { localVoiceStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }); }
-          catch { setVoiceLabel('Autorise le micro'); return; }
-          voicePeers.forEach(peer => { const sender = peer.getSenders().find(item => item.track?.kind === 'audio') || peer.getTransceivers().find(item => item.receiver.track.kind === 'audio')?.sender; if (sender) localVoiceStream!.getAudioTracks().forEach(track => { void sender.replaceTrack(track); }); });
+        if (voiceRequestPending) return;
+        if (localVoiceStream) {
+          voiceEnabled = !voiceEnabled;
+          localVoiceStream.getAudioTracks().forEach(track => { track.enabled = voiceEnabled; });
+          setVoiceLabel(voiceEnabled ? '🎙 ON' : '🎙 OFF', voiceEnabled);
+          if (voiceEnabled) syncVoicePeers();
+          return;
         }
-        // getUserMedia peut répondre après le pointerup : ne jamais laisser le micro
-        // actif si le joueur a déjà relâché le bouton pendant la demande d'autorisation.
-        localVoiceStream.getAudioTracks().forEach(track => { track.enabled = voicePointerHeld; });
-        if (voicePointerHeld) {
-          setVoiceLabel('🎙', true);
+        if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
+          setVoiceLabel('Micro HTTPS requis');
+          return;
+        }
+        voiceRequestPending = true;
+        setVoiceLabel('Autorisation…');
+        try {
+          // Sur iPhone/iPad, le micro reste actif après un simple toucher :
+          // le joueur n'a pas besoin de maintenir le bouton enfoncé.
+          localVoiceStream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+            video: false
+          });
+          voiceEnabled = true;
+          localVoiceStream.getAudioTracks().forEach(track => { track.enabled = true; });
+          voicePeers.forEach(peer => {
+            const sender = peer.getSenders().find(item => item.track?.kind === 'audio')
+              || peer.getTransceivers().find(item => item.receiver.track.kind === 'audio')?.sender;
+            if (sender) localVoiceStream!.getAudioTracks().forEach(track => { void sender.replaceTrack(track); });
+          });
+          setVoiceLabel('🎙 ON', true);
           syncVoicePeers();
-        } else {
-          setVoiceLabel('🎙');
+        } catch (error) {
+          voiceEnabled = false;
+          const name = error instanceof DOMException ? error.name : '';
+          setVoiceLabel(name === 'NotAllowedError' ? 'Autorise le micro' : name === 'NotFoundError' ? 'Aucun micro' : 'Micro indisponible');
+          console.warn('AURA microphone access failed', error);
+        } finally {
+          voiceRequestPending = false;
         }
       };
       const stopTalking = () => {
-        voicePointerHeld = false;
-        localVoiceStream?.getAudioTracks().forEach(track => { track.enabled = false; });
-        setVoiceLabel('🎙 MAINTENIR POUR PARLER');
+        // Gardé pour compatibilité avec la fermeture/annulation tactile.
       };
-      voiceButton?.addEventListener('pointerdown', startTalking); voiceButton?.addEventListener('pointerup', stopTalking);
-      voiceButton?.addEventListener('pointercancel', stopTalking); window.addEventListener('pointerup', stopTalking);
-      cleanupVoice = () => { voiceButton?.removeEventListener('pointerdown', startTalking); voiceButton?.removeEventListener('pointerup', stopTalking); voiceButton?.removeEventListener('pointercancel', stopTalking); window.removeEventListener('pointerup', stopTalking); voicePeers.forEach((_peer, id) => closeVoicePeer(id)); localVoiceStream?.getTracks().forEach(track => track.stop()); };
+      voiceButton?.addEventListener('click', startTalking);
+      cleanupVoice = () => { voiceButton?.removeEventListener('click', startTalking); voicePeers.forEach((_peer, id) => closeVoicePeer(id)); localVoiceStream?.getTracks().forEach(track => track.stop()); };
       setNetworkStatus(`Connecté · ${joined.state.players.size} joueur(s)`);
       joined.onMessage('chat', (message: { username?: string; text?: string }) => {
         addChatLine(message.username || 'Joueur', message.text || '');
