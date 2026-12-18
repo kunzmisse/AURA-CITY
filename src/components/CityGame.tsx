@@ -19,6 +19,9 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
   const [mapZoom, setMapZoom] = useState(1);
   const [mapLayers, setMapLayers] = useState({ services: true, transport: true, repere: true });
   const [mapDestination, setMapDestination] = useState('Aucun lieu sélectionné');
+  const [mapDestinationPoint, setMapDestinationPoint] = useState<{ x: number; z: number; label: string } | null>(null);
+  const mapDestinationPointRef = useRef<{ x: number; z: number; label: string } | null>(null);
+  useEffect(() => { mapDestinationPointRef.current = mapDestinationPoint; }, [mapDestinationPoint]);
 
   useEffect(() => {
     const host = mountRef.current;
@@ -136,8 +139,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       texture.repeat.set(repeatX, repeatY);
       texture.needsUpdate = true;
       return new THREE.MeshStandardMaterial({
-        color: 0xffffff, map: texture, bumpMap: texture, bumpScale: 0.025,
-        roughness: 0.72, metalness: 0.12
+        color: 0xffffff, map: texture, bumpMap: texture, bumpScale: 0.045,
+        roughness: 0.94, metalness: 0.015
       });
     };
     const roadMat = makeRoadMaterial(1.5, 18);
@@ -1158,17 +1161,45 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     jobPanel?.addEventListener('click', onJobPanelClick);
     void loadMyJob();
     const townHallPosition = new THREE.Vector3(-29, 0, 22.5);
+    const serviceEntrances = [
+      { x: -29, z: 22.5, label: 'Mairie' },
+      { x: 27, z: -23, label: 'Station-service' },
+      { x: 0, z: 0, label: 'Place centrale' },
+      { x: 3, z: 18, label: 'Garage municipal' },
+      { x: -24, z: -18, label: 'Centre de services' }
+    ];
     const toggleTownHall = () => {
       const position = driving ? vehicle.position : player.position;
-      if (position.distanceTo(townHallPosition) > 8 || driving) {
-        if (townHallStatus) townHallStatus.textContent = driving ? 'Descends du véhicule pour accéder à la mairie.' : 'Approche de l’entrée de la mairie.';
+      const nearest = serviceEntrances.reduce((best, entry) => {
+        const distance = position.distanceTo(new THREE.Vector3(entry.x, 0, entry.z));
+        return distance < best.distance ? { entry, distance } : best;
+      }, { entry: serviceEntrances[0], distance: Infinity });
+      if (nearest.distance > 9 || driving) {
+        if (townHallStatus) townHallStatus.textContent = driving ? 'Descends du véhicule pour accéder aux services.' : 'Approche de l’entrée d’un bâtiment de services.';
         return;
       }
+      if (townHallStatus) townHallStatus.textContent = `${nearest.entry.label} · choisis un métier ou accepte une mission.`;
       townHallPanel?.classList.toggle('is-open');
     };
     townHallButton?.addEventListener('click', toggleTownHall);
     document.getElementById('aura-townhall-close')?.addEventListener('click', () => townHallPanel?.classList.remove('is-open'));
     const stationPosition = new THREE.Vector3(27, 0, -23);
+    const gpsRouteMaterial = new THREE.LineDashedMaterial({ color: 0x20dfff, dashSize: 1.15, gapSize: 0.72, transparent: true, opacity: 0.95 });
+    const gpsRoute = new THREE.Line(new THREE.BufferGeometry(), gpsRouteMaterial);
+    gpsRoute.visible = false;
+    gpsRoute.renderOrder = 8;
+    scene.add(gpsRoute);
+    const updateGpsRoute = (position: THREE.Vector3) => {
+      const destination = mapDestinationPointRef.current;
+      if (!destination) { gpsRoute.visible = false; return; }
+      const roadX = Math.abs(position.x) < 9 ? 0 : (position.x < 0 ? -9 : 9);
+      const roadZ = Math.abs(destination.z) < 9 ? 0 : (destination.z < 0 ? -9 : 9);
+      const points = [new THREE.Vector3(position.x,0.105,position.z),new THREE.Vector3(roadX,0.105,position.z),new THREE.Vector3(roadX,0.105,roadZ),new THREE.Vector3(destination.x,0.105,roadZ),new THREE.Vector3(destination.x,0.105,destination.z)];
+      gpsRoute.geometry.dispose();
+      gpsRoute.geometry = new THREE.BufferGeometry().setFromPoints(points);
+      gpsRoute.computeLineDistances();
+      gpsRoute.visible = true;
+    };
     missionBeacon = new THREE.Group();
     const beaconRing = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.16, 8, 40), new THREE.MeshBasicMaterial({ color: 0x55e6ff, transparent: true, opacity: 0.95 }));
     beaconRing.rotation.x = Math.PI / 2;
@@ -1538,7 +1569,11 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
       const key = e.key.toLowerCase();
-      if (key === 'e') toggleVehicle();
+      if (key === 'e') {
+        const current = driving ? vehicle.position : player.position;
+        const nearService = serviceEntrances.some(entry => current.distanceTo(new THREE.Vector3(entry.x, 0, entry.z)) < 9);
+        if (nearService && !driving) toggleTownHall(); else toggleVehicle();
+      }
       if (key === 'f') refuelVehicle();
       if (key === 'g') toggleTownHall();
       if (key === 'r') reloadWeapon();
@@ -1938,6 +1973,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       const direction = new THREE.Vector3(side, 0, forward);
       const sprinting = keys.shift || touch.sprint;
       const currentPosition = driving ? vehicle.position : player.position;
+      updateGpsRoute(currentPosition);
       if (missionBeacon && missionTarget) {
         missionBeacon.visible = true;
         missionBeacon.position.set(missionTarget.x, 0.12 + Math.sin(clock.elapsedTime * 2.4) * 0.12, missionTarget.z);
@@ -1947,9 +1983,13 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           if (missionComplete) { missionComplete.hidden = false; missionComplete.textContent = 'VALIDER LA MISSION'; }
         }
       } else if (missionBeacon) missionBeacon.visible = false;
-      const nearTownHall = !driving && currentPosition.distanceTo(townHallPosition) < 8;
+      const nearestService = serviceEntrances.reduce((best, entry) => {
+        const distance = currentPosition.distanceTo(new THREE.Vector3(entry.x, 0, entry.z));
+        return distance < best.distance ? { entry, distance } : best;
+      }, { entry: serviceEntrances[0], distance: Infinity });
+      const nearTownHall = !driving && nearestService.distance < 9;
       if (townHallButton) {
-        townHallButton.textContent = nearTownHall ? '🏛️ Ouvrir la mairie' : '🏛️ Mairie';
+        townHallButton.textContent = nearTownHall ? `＋ ${nearestService.entry.label} · Espace` : '🏛️ Services';
         townHallButton.classList.toggle('is-available', nearTownHall);
       }
       if (townHallStatus && !townHallPanel?.classList.contains('is-open')) townHallStatus.textContent = nearTownHall ? 'Tu es devant l’entrée. Appuie sur G ou le bouton Mairie.' : 'Approche de l’entrée principale pour accéder aux services.';
@@ -2188,9 +2228,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           <div className="aura-map-canvas"><div className="aura-map-world" style={{transform: 'scale('+mapZoom+')'}}>
             <div className="aura-map-water"/><div className="aura-map-roads aura-road-v1"/><div className="aura-map-roads aura-road-v2"/><div className="aura-map-roads aura-road-v3"/><div className="aura-map-roads aura-road-h1"/><div className="aura-map-roads aura-road-h2"/><div className="aura-map-roads aura-road-h3"/><div className="aura-map-roads aura-road-diag"/>
             <div className="aura-map-district district-north">QUARTIER NORD</div><div className="aura-map-district district-centre">CENTRE-VILLE</div><div className="aura-map-district district-south">QUARTIER SUD</div>
-            {mapLayers.services && <><button className="aura-map-poi poi-townhall" style={{left:'36.95%',top:'64.4%'}} onClick={() => setMapDestination('Mairie · services municipaux')}>🏛️<span>Mairie</span></button><button className="aura-map-poi poi-fuel" style={{left:'66.2%',top:'37.4%'}} onClick={() => setMapDestination('Station-service · faire le plein')}>⛽<span>Station-service</span></button></>}
-            {mapLayers.transport && <button className="aura-map-poi poi-garage" style={{left:'51.4%',top:'51.4%'}} onClick={() => setMapDestination('Garage · véhicules')}>🚘<span>Garage</span></button>}
-            {mapLayers.repere && <button className="aura-map-poi poi-centre" style={{left:'50%',top:'50%'}} onClick={() => setMapDestination('Place centrale')}>📍<span>Place centrale</span></button>}
+            {mapLayers.services && <><button className="aura-map-poi poi-townhall" style={{left:'36.95%',top:'60.1%'}} onClick={() => { setMapDestination('Mairie · services municipaux'); setMapDestinationPoint({x:-29,z:22.5,label:'Mairie'}); }}>🏛️<span>Mairie · GPS</span></button><button className="aura-map-poi poi-fuel" style={{left:'62.15%',top:'39.65%'}} onClick={() => { setMapDestination('Station-service · faire le plein'); setMapDestinationPoint({x:27,z:-23,label:'Station-service'}); }}>⛽<span>Station · GPS</span></button></>}
+            {mapLayers.transport && <button className="aura-map-poi poi-garage" style={{left:'51.35%',top:'58.1%'}} onClick={() => { setMapDestination('Garage · véhicules'); setMapDestinationPoint({x:3,z:18,label:'Garage'}); }}>🚘<span>Garage · GPS</span></button>}
+            {mapLayers.repere && <button className="aura-map-poi poi-centre" style={{left:'50%',top:'50%'}} onClick={() => { setMapDestination('Place centrale'); setMapDestinationPoint({x:0,z:0,label:'Place centrale'}); }}>📍<span>Place centrale · GPS</span></button>}
+            {mapDestinationPoint && <svg className="aura-map-route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Itinéraire GPS"><polyline points={`${50 + mapDestinationPoint.x * 0.45},${50 + mapDestinationPoint.z * 0.45} 50,${50 + mapDestinationPoint.z * 0.45} 50,50`} fill="none" stroke="#38d9ff" strokeWidth="0.8" strokeDasharray="2 1.2" vectorEffect="non-scaling-stroke"/><circle cx={50 + mapDestinationPoint.x * 0.45} cy={50 + mapDestinationPoint.z * 0.45} r="1.7" fill="#38d9ff"/></svg>}
             <b id="aura-map-player-large" className="aura-map-player-large" style={{left:'50%',top:'50%'}} title="Ta position">▲</b>
           </div><div className="aura-map-zoom"><button onClick={() => setMapZoom(z => Math.min(1.8,z+0.15))}>+</button><button onClick={() => setMapZoom(z => Math.max(0.8,z-0.15))}>−</button><button onClick={() => setMapZoom(1)}>⟲</button></div></div>
           <aside className="aura-map-legend"><b>LÉGENDE</b><label><input type="checkbox" checked={mapLayers.services} onChange={e=>setMapLayers(v=>({...v,services:e.target.checked}))}/> 🏛️ Services & lieux</label><label><input type="checkbox" checked={mapLayers.transport} onChange={e=>setMapLayers(v=>({...v,transport:e.target.checked}))}/> 🚘 Transport</label><label><input type="checkbox" checked={mapLayers.repere} onChange={e=>setMapLayers(v=>({...v,repere:e.target.checked}))}/> 📍 Repères</label><div className="aura-map-destination"><small>LIEU SÉLECTIONNÉ</small><strong>{mapDestination}</strong><span>Le marqueur ▲ indique ta position en temps réel.</span></div></aside>
