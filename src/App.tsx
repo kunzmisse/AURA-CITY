@@ -347,7 +347,7 @@ export default function App() {
             {adminNotice && <p className="admin-feedback">{adminNotice}</p>}
             {adminTab === 'Vue générale' && <div className="admin-cards">
               <div><Users/><b>Comptes joueurs</b><strong>{adminOverview?.players_total ?? '—'}</strong><small>Profils enregistrés</small></div>
-              <div><Activity/><b>Joueurs en ligne</b><strong>Non disponible</strong><small>Le compteur de présence sera connecté ultérieurement.</small></div>
+              <div><Activity/><b>Joueurs en ligne</b><strong>{onlinePlayers}</strong><small>Présence en temps réel · actualisation toutes les 10 secondes.</small></div>
               <div><MessageSquareWarning/><b>Signalements ouverts</b><strong>{adminOverview?.reports_open ?? '—'}</strong><small>{adminOverview?.reports_reviewing ?? 0} en cours d’examen</small></div>
               <div><Ban/><b>Sanctions de bannissement</b><strong>{adminOverview?.bans_total ?? '—'}</strong><small>Entrées du journal, pas des blocages actifs.</small></div>
             </div>}
