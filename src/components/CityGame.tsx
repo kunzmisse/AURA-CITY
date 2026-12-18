@@ -1401,7 +1401,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     };
     chatSend?.addEventListener('click', onChatSend);
     chatInput?.addEventListener('keydown', onChatKey);
-    const runtimeEnv = import.meta.env as ImportMetaEnv & { PROD?: boolean; VITE_GAME_SERVER_URL?: string; VITE_TURN_URL?: string; VITE_TURN_USERNAME?: string; VITE_TURN_CREDENTIAL?: string };
+    const runtimeEnv = import.meta.env as unknown as { PROD?: boolean; VITE_GAME_SERVER_URL?: string; VITE_TURN_URL?: string; VITE_TURN_USERNAME?: string; VITE_TURN_CREDENTIAL?: string };
     const serverUrl = runtimeEnv.VITE_GAME_SERVER_URL || (runtimeEnv.PROD ? 'wss://aura-rp-realtime.onrender.com' : 'ws://localhost:2567');
     const network = new Client(serverUrl);
     network.joinOrCreate('aura_city', { token: accessToken, appearance }).then((joined: any) => {
@@ -1959,19 +1959,19 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
       musicGain?.gain.setTargetAtTime(0.13, musicContext.currentTime, 1.2);
       musicStarted = true;
-      if (musicButton) musicButton.textContent = '♫ ON';
+      if (musicButton) musicButton.textContent = 'SON ON';
     };
     const toggleAmbientMusic = async () => {
       if (musicStarted && musicContext?.state === 'running') {
         musicGain?.gain.setTargetAtTime(0, musicContext.currentTime, 0.35);
         musicStarted = false;
-        if (musicButton) musicButton.textContent = '♫';
+        if (musicButton) musicButton.textContent = 'SON OFF';
         return;
       }
       await startAmbientMusic();
     };
     const onMusicClick = () => { void toggleAmbientMusic(); };
-    const unlockMusicOnFirstTouch = () => { void startAmbientMusic(); };
+    const unlockMusicOnFirstTouch = (event: Event) => { if (event.target === musicButton) return; void startAmbientMusic(); };
     musicButton?.addEventListener('click', onMusicClick);
     window.addEventListener('pointerdown', unlockMusicOnFirstTouch, { once: true, capture: true });
     window.addEventListener('keydown', unlockMusicOnFirstTouch, { once: true, capture: true });
@@ -2312,7 +2312,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     <button id="aura-weapon-toggle" type="button" aria-label="Ouvrir l’armurerie ou ranger l’équipement" style={{position:"absolute",zIndex:12,right:16,top:82,minWidth:112,height:38,padding:"0 12px",borderRadius:12,border:"1px solid #6ecbff",background:"#10263b",color:"#fff",fontSize:11,fontWeight:800,letterSpacing:1,boxShadow:"0 5px 18px #0008",touchAction:"manipulation"}}>ARMURERIE</button>
     <div id="aura-ammo-hud" className="aura-ammo-hud">PISTOLET · 10 / 50</div>
     <div id="aura-speedometer" className="aura-speedometer">À PIED</div><div id="aura-fuel-status" className="aura-fuel-status">RÉSERVOIR · 100%</div>
-    <button id="aura-music-toggle" type="button" aria-label="Activer la musique" title="Ambiance musicale" style={{position:"absolute",zIndex:12,right:96,bottom:18,width:46,height:46,display:"grid",placeItems:"center",padding:0,borderRadius:"50%",border:"1px solid #6ecbff",background:"#10263b",color:"#fff",fontSize:18,fontWeight:800,boxShadow:"0 5px 18px #0008",touchAction:"manipulation"}}>♫</button>
+    <button id="aura-music-toggle" type="button" aria-label="Activer la musique" title="Ambiance musicale" style={{position:"absolute",zIndex:12,right:96,bottom:18,minWidth:76,height:46,display:"grid",placeItems:"center",padding:"0 10px",borderRadius:24,border:"1px solid #6ecbff",background:"#10263b",color:"#fff",fontSize:12,fontWeight:800,boxShadow:"0 5px 18px #0008",touchAction:"manipulation"}}>SON OFF</button>
     <button id="aura-voice-button" className="aura-voice-button" type="button" aria-label="Activer ou couper le microphone" title="Activer ou couper le microphone" style={{position:"absolute",zIndex:12,right:16,bottom:18,width:72,height:46,display:"grid",placeItems:"center",padding:0,borderRadius:"50%",border:"1px solid #6ecbff",background:"#10263b",color:"#fff",fontSize:20,fontWeight:800,boxShadow:"0 5px 18px #0008",touchAction:"none",userSelect:"none"}}>MIC OFF</button>
     <button className="aura-map-open" onClick={() => setMapOpen(true)}><span>⌖</span> CARTE</button>
     <div className="game-minimap" aria-label="Mini-carte de la ville"><span className="map-label">AURA CITY</span><i className="map-road map-road-one"/><i className="map-road map-road-two"/><i className="map-road map-road-three"/><b id="aura-map-player" /></div>
