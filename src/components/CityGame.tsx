@@ -1411,10 +1411,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         // actif si le joueur a déjà relâché le bouton pendant la demande d'autorisation.
         localVoiceStream.getAudioTracks().forEach(track => { track.enabled = voicePointerHeld; });
         if (voicePointerHeld) {
-          setVoiceLabel('🎙 VOUS PARLEZ · RELÂCHER POUR COUPER', true);
+          setVoiceLabel('🎙', true);
           syncVoicePeers();
         } else {
-          setVoiceLabel('🎙 MAINTENIR POUR PARLER');
+          setVoiceLabel('🎙');
         }
       };
       const stopTalking = () => {
@@ -2147,7 +2147,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     </div>
     <div id="aura-ammo-hud" className="aura-ammo-hud">PISTOLET · 10 / 50</div>
     <div id="aura-speedometer" className="aura-speedometer">À PIED</div><div id="aura-fuel-status" className="aura-fuel-status">RÉSERVOIR · 100%</div>
-    <button id="aura-voice-button" className="aura-voice-button" type="button" aria-label="Maintenir pour parler" style={{position:"absolute",zIndex:12,left:"50%",bottom:24,transform:"translateX(-50%)",padding:"13px 20px",borderRadius:999,border:"1px solid #6ecbff",background:"#10263b",color:"#fff",fontWeight:800,letterSpacing:".04em",boxShadow:"0 8px 28px #0008",touchAction:"none",userSelect:"none",whiteSpace:"nowrap"}}>🎙 MAINTENIR POUR PARLER</button>
+    <button id="aura-voice-button" className="aura-voice-button" type="button" aria-label="Maintenir pour parler" title="Maintenir pour parler" style={{position:"absolute",zIndex:12,right:16,bottom:18,width:46,height:46,display:"grid",placeItems:"center",padding:0,borderRadius:"50%",border:"1px solid #6ecbff",background:"#10263b",color:"#fff",fontSize:20,fontWeight:800,boxShadow:"0 5px 18px #0008",touchAction:"none",userSelect:"none"}}>🎙</button>
     <button className="aura-map-open" onClick={() => setMapOpen(true)}><span>⌖</span> CARTE</button>
     <div className="game-minimap" aria-label="Mini-carte de la ville"><span className="map-label">AURA CITY</span><i className="map-road map-road-one"/><i className="map-road map-road-two"/><i className="map-road map-road-three"/><b id="aura-map-player" /></div>
     {mapOpen && <div className="aura-map-overlay">
