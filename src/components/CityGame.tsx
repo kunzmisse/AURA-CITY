@@ -1401,7 +1401,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     };
     chatSend?.addEventListener('click', onChatSend);
     chatInput?.addEventListener('keydown', onChatKey);
-    const serverUrl = (import.meta.env.VITE_GAME_SERVER_URL as string | undefined) || (import.meta.env.PROD ? 'wss://aura-rp-realtime.onrender.com' : 'ws://localhost:2567');
+    const runtimeEnv = import.meta.env as ImportMetaEnv & { PROD?: boolean; VITE_GAME_SERVER_URL?: string; VITE_TURN_URL?: string; VITE_TURN_USERNAME?: string; VITE_TURN_CREDENTIAL?: string };
+    const serverUrl = runtimeEnv.VITE_GAME_SERVER_URL || (runtimeEnv.PROD ? 'wss://aura-rp-realtime.onrender.com' : 'ws://localhost:2567');
     const network = new Client(serverUrl);
     network.joinOrCreate('aura_city', { token: accessToken, appearance }).then((joined: any) => {
       room = joined;
@@ -1417,9 +1418,9 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       const sendSignal = (target: string, signal: unknown) => joined.send('voice-signal', { target, signal });
       const createPeer = (remoteId: string) => {
         const existing = voicePeers.get(remoteId); if (existing) return existing;
-        const turnUrl = (import.meta.env.VITE_TURN_URL as string | undefined)?.trim();
-        const turnUsername = (import.meta.env.VITE_TURN_USERNAME as string | undefined)?.trim();
-        const turnCredential = (import.meta.env.VITE_TURN_CREDENTIAL as string | undefined)?.trim();
+        const turnUrl = runtimeEnv.VITE_TURN_URL?.trim();
+        const turnUsername = runtimeEnv.VITE_TURN_USERNAME?.trim();
+        const turnCredential = runtimeEnv.VITE_TURN_CREDENTIAL?.trim();
         const iceServers: RTCIceServer[] = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
         if (turnUrl && turnUsername && turnCredential) {
           iceServers.push({ urls: turnUrl, username: turnUsername, credential: turnCredential });
