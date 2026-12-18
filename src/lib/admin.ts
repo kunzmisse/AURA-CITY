@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js';
 
-const configuredUrl = (import.meta.env.VITE_GAME_SERVER_URL as string | undefined) || (import.meta.env.PROD ? 'wss://aura-rp-realtime.onrender.com' : 'ws://localhost:2567');
+const adminEnv = import.meta.env as ImportMetaEnv & { PROD?: boolean; VITE_GAME_SERVER_URL?: string };
+const configuredUrl = adminEnv.VITE_GAME_SERVER_URL || (adminEnv.PROD ? 'wss://aura-rp-realtime.onrender.com' : 'ws://localhost:2567');
 const apiBase = configuredUrl.replace(/^wss:/, 'https:').replace(/^ws:/, 'http:').replace(/\/$/, '');
 
 export type AdminOverview = {
