@@ -1401,7 +1401,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     };
     chatSend?.addEventListener('click', onChatSend);
     chatInput?.addEventListener('keydown', onChatKey);
-    const serverUrl = (import.meta.env.VITE_GAME_SERVER_URL as string | undefined) || 'ws://localhost:2567';
+    const serverUrl = (import.meta.env.VITE_GAME_SERVER_URL as string | undefined) || (import.meta.env.PROD ? 'wss://aura-rp-realtime.onrender.com' : 'ws://localhost:2567');
     const network = new Client(serverUrl);
     network.joinOrCreate('aura_city', { token: accessToken, appearance }).then((joined: any) => {
       room = joined;
@@ -1417,14 +1417,21 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       const sendSignal = (target: string, signal: unknown) => joined.send('voice-signal', { target, signal });
       const createPeer = (remoteId: string) => {
         const existing = voicePeers.get(remoteId); if (existing) return existing;
-        const peer = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+        const turnUrl = (import.meta.env.VITE_TURN_URL as string | undefined)?.trim();
+        const turnUsername = (import.meta.env.VITE_TURN_USERNAME as string | undefined)?.trim();
+        const turnCredential = (import.meta.env.VITE_TURN_CREDENTIAL as string | undefined)?.trim();
+        const iceServers: RTCIceServer[] = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+        if (turnUrl && turnUsername && turnCredential) {
+          iceServers.push({ urls: turnUrl, username: turnUsername, credential: turnCredential });
+        }
+        const peer = new RTCPeerConnection({ iceServers, iceCandidatePoolSize: 4 });
         voicePeers.set(remoteId, peer);
         const audioTransceiver = peer.addTransceiver('audio', { direction: 'sendrecv' });
         if (localVoiceStream) localVoiceStream.getAudioTracks().forEach(track => { void audioTransceiver.sender.replaceTrack(track); });
         peer.onicecandidate = event => { if (event.candidate) sendSignal(remoteId, { candidate: event.candidate }); };
         peer.ontrack = event => {
           let audio = voiceAudio.get(remoteId);
-          if (!audio) { audio = document.createElement('audio'); audio.autoplay = true; audio.style.display = 'none'; document.body.appendChild(audio); voiceAudio.set(remoteId, audio); }
+          if (!audio) { audio = document.createElement('audio'); audio.autoplay = true; audio.playsInline = true; audio.setAttribute('playsinline', ''); audio.style.display = 'none'; document.body.appendChild(audio); voiceAudio.set(remoteId, audio); }
           audio.srcObject = event.streams[0] || new MediaStream([event.track]); void audio.play().catch(() => undefined);
         };
         peer.onconnectionstatechange = () => { if (peer.connectionState === 'failed' || peer.connectionState === 'closed') closeVoicePeer(remoteId); };
@@ -1462,7 +1469,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         if (localVoiceStream) {
           voiceEnabled = !voiceEnabled;
           localVoiceStream.getAudioTracks().forEach(track => { track.enabled = voiceEnabled; });
-          setVoiceLabel(voiceEnabled ? '🎙 ON' : '🎙 OFF', voiceEnabled);
+          setVoiceLabel(voiceEnabled ? 'MICRO ON' : 'MICRO OFF', voiceEnabled);
           if (voiceEnabled) syncVoicePeers();
           return;
         }
@@ -1486,12 +1493,12 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
               || peer.getTransceivers().find(item => item.receiver.track.kind === 'audio')?.sender;
             if (sender) localVoiceStream!.getAudioTracks().forEach(track => { void sender.replaceTrack(track); });
           });
-          setVoiceLabel('🎙 ON', true);
+          setVoiceLabel('MICRO ON', true);
           syncVoicePeers();
         } catch (error) {
           voiceEnabled = false;
           const name = error instanceof DOMException ? error.name : '';
-          setVoiceLabel(name === 'NotAllowedError' ? 'Autorise le micro' : name === 'NotFoundError' ? 'Aucun micro' : 'Micro indisponible');
+          setVoiceLabel(name === 'NotAllowedError' || name === 'SecurityError' ? 'AUTORISE MICRO' : name === 'NotFoundError' ? 'AUCUN MICRO' : 'MICRO INDISPONIBLE');
           console.warn('AURA microphone access failed', error);
         } finally {
           voiceRequestPending = false;
@@ -2293,7 +2300,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     <div id="aura-ammo-hud" className="aura-ammo-hud">PISTOLET · 10 / 50</div>
     <div id="aura-speedometer" className="aura-speedometer">À PIED</div><div id="aura-fuel-status" className="aura-fuel-status">RÉSERVOIR · 100%</div>
     <button id="aura-music-toggle" type="button" aria-label="Activer la musique" title="Ambiance musicale" style={{position:"absolute",zIndex:12,right:70,bottom:18,width:46,height:46,display:"grid",placeItems:"center",padding:0,borderRadius:"50%",border:"1px solid #6ecbff",background:"#10263b",color:"#fff",fontSize:18,fontWeight:800,boxShadow:"0 5px 18px #0008",touchAction:"manipulation"}}>♫</button>
-    <button id="aura-voice-button" className="aura-voice-button" type="button" aria-label="Maintenir pour parler" title="Maintenir pour parler" style={{position:"absolute",zIndex:12,right:16,bottom:18,width:46,height:46,display:"grid",placeItems:"center",padding:0,borderRadius:"50%",border:"1px solid #6ecbff",background:"#10263b",color:"#fff",fontSize:20,fontWeight:800,boxShadow:"0 5px 18px #0008",touchAction:"none",userSelect:"none"}}>🎙</button>
+    <button id="aura-voice-button" className="aura-voice-button" type="button" aria-label="Activer ou couper le microphone" title="Activer ou couper le microphone" style={{position:"absolute",zIndex:12,right:16,bottom:18,width:46,height:46,display:"grid",placeItems:"center",padding:0,borderRadius:"50%",border:"1px solid #6ecbff",background:"#10263b",color:"#fff",fontSize:20,fontWeight:800,boxShadow:"0 5px 18px #0008",touchAction:"none",userSelect:"none"}}>MICRO OFF</button>
     <button className="aura-map-open" onClick={() => setMapOpen(true)}><span>⌖</span> CARTE</button>
     <div className="game-minimap" aria-label="Mini-carte de la ville"><span className="map-label">AURA CITY</span><i className="map-road map-road-one"/><i className="map-road map-road-two"/><i className="map-road map-road-three"/><b id="aura-map-player" /></div>
     {mapOpen && <div className="aura-map-overlay">
