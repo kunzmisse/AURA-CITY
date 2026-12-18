@@ -1607,9 +1607,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       if (key === '3') equipWeapon('smg');
       if (key === '4') equipWeapon('rifle');
       if (key === ' ' || key.startsWith('arrow')) e.preventDefault();
+      if (key === ' ' && weaponEquipped) { shooting = true; fireShot(); }
       keys[key] = true;
     };
-    const onKeyUp = (e: KeyboardEvent) => { keys[e.key.toLowerCase()] = false; };
+    const onKeyUp = (e: KeyboardEvent) => { keys[e.key.toLowerCase()] = false; if (e.key === ' ') shooting = false; };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
 
@@ -1787,6 +1788,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     ] as const;
     type WeaponId = typeof weaponCatalog[number]['id'];
     let selectedWeapon: typeof weaponCatalog[number] = weaponCatalog[0];
+    let weaponEquipped = false;
     const magazines: Record<WeaponId, number> = { pistol: 10, ak47: 30, smg: 40, rifle: 30 };
     const reserves: Record<WeaponId, number> = { pistol: 50, ak47: 120, smg: 160, rifle: 120 };
     const weaponPanel = document.getElementById('aura-weapon-panel');
@@ -1805,6 +1807,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     aimButton?.addEventListener('pointerleave', stopAiming);
     const weaponVisual = new THREE.Group();
     weaponVisual.position.set(0.32, 1.22, 0.3);
+    weaponVisual.visible = false;
     player.add(weaponVisual);
     const buildWeaponVisual = () => {
       weaponVisual.clear();
@@ -1831,6 +1834,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const updateWeaponHud = () => {
       if (ammoHud) ammoHud.textContent = `${selectedWeapon.name.toUpperCase()} · ${magazines[selectedWeapon.id]} / ${reserves[selectedWeapon.id]}`;
       weaponButtons.forEach(button => button.classList.toggle('is-selected', button.dataset.weapon === selectedWeapon.id));
+      weaponVisual.visible = weaponEquipped;
+      if (weaponToggle) weaponToggle.textContent = weaponEquipped ? 'RANGER' : 'ARMURERIE';
       if (weaponStatus) weaponStatus.textContent = `${selectedWeapon.type} · chargeur ${selectedWeapon.magazine} balles`;
       if (reloadButton) reloadButton.disabled = reserves[selectedWeapon.id] <= 0 || magazines[selectedWeapon.id] >= selectedWeapon.magazine;
     };
@@ -1838,11 +1843,13 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       const next = weaponCatalog.find(item => item.id === id);
       if (!next) return;
       selectedWeapon = next;
+      weaponEquipped = true;
       buildWeaponVisual();
       updateWeaponHud();
     };
     weaponButtons.forEach(button => button.addEventListener('click', () => equipWeapon(button.dataset.weapon || '')));
     const toggleWeaponPanel = () => weaponPanel?.classList.toggle('is-open');
+    const holsterWeapon = () => { weaponEquipped = false; shooting = false; aiming = false; updateWeaponHud(); };
     const closeWeaponPanel = () => weaponPanel?.classList.remove('is-open');
     weaponToggle?.addEventListener('click', toggleWeaponPanel);
     weaponClose?.addEventListener('click', closeWeaponPanel);
@@ -1864,7 +1871,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     let nextShotAt = 0;
     const weaponEffects: Array<{ object: THREE.Object3D; life: number }> = [];
     const fireShot = () => {
-      if (driving || weaponPanel?.classList.contains('is-open')) return;
+      if (!weaponEquipped || driving || weaponPanel?.classList.contains('is-open')) return;
       const id = selectedWeapon.id;
       if (magazines[id] <= 0) {
         shooting = false;
@@ -1893,18 +1900,15 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     };
     const startFiring = (event: Event) => {
       event.preventDefault();
-      if (event instanceof PointerEvent && event.button === 2) { aiming = true; return; }
+      if (!weaponEquipped || driving || weaponPanel?.classList.contains('is-open')) return;
       shooting = true;
       fireShot();
     };
     const stopFiring = () => { shooting = false; aiming = false; };
     renderer.domElement.addEventListener('contextmenu', event => event.preventDefault());
-    renderer.domElement.addEventListener('pointerdown', startFiring);
-    renderer.domElement.addEventListener('pointerup', stopFiring);
-    renderer.domElement.addEventListener('pointercancel', stopFiring);
     fireButton?.addEventListener('pointerdown', startFiring);
     fireButton?.addEventListener('pointerup', stopFiring);
-    fireButton?.addEventListener('pointerleave', stopFiring);
+    fireButton?.addEventListener('pointercancel', stopFiring);
     window.addEventListener('pointerup', stopFiring);
     buildWeaponVisual();
     updateWeaponHud();
@@ -2136,12 +2140,9 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('resize', resize);
       window.removeEventListener('pointerup', stopFiring);
-      renderer.domElement.removeEventListener('pointerdown', startFiring);
-      renderer.domElement.removeEventListener('pointerup', stopFiring);
-      renderer.domElement.removeEventListener('pointercancel', stopFiring);
       fireButton?.removeEventListener('pointerdown', startFiring);
       fireButton?.removeEventListener('pointerup', stopFiring);
-      fireButton?.removeEventListener('pointerleave', stopFiring);
+      fireButton?.removeEventListener('pointercancel', stopFiring);
       aimButton?.removeEventListener('pointerdown', startAiming);
       aimButton?.removeEventListener('pointerup', stopAiming);
       aimButton?.removeEventListener('pointerleave', stopAiming);
