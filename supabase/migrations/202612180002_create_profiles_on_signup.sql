@@ -1,6 +1,5 @@
--- AURA RP: ensure every Supabase Auth signup gets a matching game profile.
--- Uses the actual schema: id, email, username.
--- Preserves existing profiles and roles; generates a unique fallback username on collision.
+-- AURA RP: create a profile for each Auth user without overwriting existing profiles.
+-- Actual schema: profiles(id, email, username). Existing profiles and roles are preserved.
 
 create or replace function public.aura_create_profile_for_new_user()
 returns trigger
@@ -9,27 +8,31 @@ security definer
 set search_path = public
 as $$
 declare
-  chosen_username text;
+  base_username text;
+  candidate_username text;
+  suffix text;
+  attempt integer := 0;
 begin
-  chosen_username := coalesce(
+  base_username := coalesce(
     nullif(trim(new.raw_user_meta_data ->> 'username'), ''),
     nullif(split_part(coalesce(new.email, ''), '@', 1), ''),
     'Joueur'
   );
+  candidate_username := base_username;
+  suffix := '_' || left(replace(new.id::text, '-', ''), 8);
 
-  if exists (
-    select 1 from public.profiles p
-    where lower(p.username) = lower(chosen_username)
-      and p.id <> new.id
-  ) then
-    chosen_username := left(chosen_username, 48) || '_' || left(replace(new.id::text, '-', ''), 8);
-  end if;
-
-  insert into public.profiles (id, email, username)
-  values (new.id, coalesce(new.email, ''), chosen_username)
-  on conflict (id) do nothing;
-
-  return new;
+  loop
+    begin
+      insert into public.profiles (id, email, username)
+      values (new.id, coalesce(new.email, ''), candidate_username)
+      on conflict (id) do nothing;
+      return new;
+    exception when unique_violation then
+      attempt := attempt + 1;
+      candidate_username := left(base_username, greatest(1, 63 - length(suffix) - length(attempt::text) - 1))
+        || suffix || case when attempt > 1 then '_' || attempt::text else '' end;
+    end;
+  end loop;
 end;
 $$;
 
@@ -38,32 +41,43 @@ create trigger aura_on_auth_user_created
   after insert on auth.users
   for each row execute function public.aura_create_profile_for_new_user();
 
--- Backfill only missing profiles; duplicate usernames receive a stable ID suffix.
-insert into public.profiles (id, email, username)
-select
-  u.id,
-  coalesce(u.email, ''),
-  case
-    when exists (
-      select 1 from public.profiles p
-      where lower(p.username) = lower(coalesce(
-        nullif(trim(u.raw_user_meta_data ->> 'username'), ''),
-        nullif(split_part(coalesce(u.email, ''), '@', 1), ''),
-        'Joueur'
-      ))
-    )
-    then left(coalesce(
-      nullif(trim(u.raw_user_meta_data ->> 'username'), ''),
-      nullif(split_part(coalesce(u.email, ''), '@', 1), ''),
+-- Process missing profiles one by one so two users with the same requested username
+-- cannot select the same username during a single bulk INSERT.
+do $$
+declare
+  auth_user record;
+  base_username text;
+  candidate_username text;
+  suffix text;
+  attempt integer;
+begin
+  for auth_user in
+    select u.id, u.email, u.raw_user_meta_data
+    from auth.users u
+    where not exists (select 1 from public.profiles p where p.id = u.id)
+    order by u.created_at, u.id
+  loop
+    base_username := coalesce(
+      nullif(trim(auth_user.raw_user_meta_data ->> 'username'), ''),
+      nullif(split_part(coalesce(auth_user.email, ''), '@', 1), ''),
       'Joueur'
-    ), 48) || '_' || left(replace(u.id::text, '-', ''), 8)
-    else coalesce(
-      nullif(trim(u.raw_user_meta_data ->> 'username'), ''),
-      nullif(split_part(coalesce(u.email, ''), '@', 1), ''),
-      'Joueur'
-    )
-  end
-from auth.users u
-left join public.profiles p on p.id = u.id
-where p.id is null
-on conflict (id) do nothing;
+    );
+    candidate_username := base_username;
+    suffix := '_' || left(replace(auth_user.id::text, '-', ''), 8);
+    attempt := 0;
+
+    loop
+      begin
+        insert into public.profiles (id, email, username)
+        values (auth_user.id, coalesce(auth_user.email, ''), candidate_username)
+        on conflict (id) do nothing;
+        exit;
+      exception when unique_violation then
+        attempt := attempt + 1;
+        candidate_username := left(base_username, greatest(1, 63 - length(suffix) - length(attempt::text) - 1))
+          || suffix || case when attempt > 1 then '_' || attempt::text else '' end;
+      end;
+    end loop;
+  end loop;
+end;
+$$;
