@@ -1431,7 +1431,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         peer.onicecandidate = event => { if (event.candidate) sendSignal(remoteId, { candidate: event.candidate }); };
         peer.ontrack = event => {
           let audio = voiceAudio.get(remoteId);
-          if (!audio) { audio = document.createElement('audio'); audio.autoplay = true; audio.playsInline = true; audio.setAttribute('playsinline', ''); audio.style.display = 'none'; document.body.appendChild(audio); voiceAudio.set(remoteId, audio); }
+          if (!audio) { audio = document.createElement('audio'); audio.autoplay = true; audio.setAttribute('playsinline', ''); audio.style.display = 'none'; document.body.appendChild(audio); voiceAudio.set(remoteId, audio); }
           audio.srcObject = event.streams[0] || new MediaStream([event.track]); void audio.play().catch(() => undefined);
         };
         peer.onconnectionstatechange = () => { if (peer.connectionState === 'failed' || peer.connectionState === 'closed') closeVoicePeer(remoteId); };
