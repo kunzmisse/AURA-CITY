@@ -2289,6 +2289,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       <div id="aura-weapon-status" className="weapon-status">Pistolet · chargeur 10 balles</div>
       <button id="aura-reload" className="weapon-reload" type="button">RECHARGER · R</button>
     </div>
+    <button id="aura-weapon-toggle" type="button" aria-label="Ouvrir l’armurerie ou ranger l’équipement" style={{position:"absolute",zIndex:12,right:16,top:82,minWidth:112,height:38,padding:"0 12px",borderRadius:12,border:"1px solid #6ecbff",background:"#10263b",color:"#fff",fontSize:11,fontWeight:800,letterSpacing:1,boxShadow:"0 5px 18px #0008",touchAction:"manipulation"}}>ARMURERIE</button>
     <div id="aura-ammo-hud" className="aura-ammo-hud">PISTOLET · 10 / 50</div>
     <div id="aura-speedometer" className="aura-speedometer">À PIED</div><div id="aura-fuel-status" className="aura-fuel-status">RÉSERVOIR · 100%</div>
     <button id="aura-music-toggle" type="button" aria-label="Activer la musique" title="Ambiance musicale" style={{position:"absolute",zIndex:12,right:70,bottom:18,width:46,height:46,display:"grid",placeItems:"center",padding:0,borderRadius:"50%",border:"1px solid #6ecbff",background:"#10263b",color:"#fff",fontSize:18,fontWeight:800,boxShadow:"0 5px 18px #0008",touchAction:"manipulation"}}>♫</button>
