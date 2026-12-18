@@ -1408,6 +1408,9 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       joined.onLeave((code: number) => {
         setNetworkStatus(`Déconnecté du monde · code ${code}`);
         cleanupVoice();
+      musicNodes.forEach(node => { try { node.stop(); } catch { /* déjà arrêté */ } });
+      void musicContext?.close();
+      musicButton?.removeEventListener('click', toggleAmbientMusic);
       });
       joined.onError((code: number, message: string) => {
         setNetworkStatus(`Erreur multijoueur · ${message || code}`);
@@ -1848,8 +1851,17 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       updateWeaponHud();
     };
     weaponButtons.forEach(button => button.addEventListener('click', () => equipWeapon(button.dataset.weapon || '')));
-    const toggleWeaponPanel = () => weaponPanel?.classList.toggle('is-open');
-    const holsterWeapon = () => { weaponEquipped = false; shooting = false; aiming = false; updateWeaponHud(); };
+    const toggleWeaponPanel = () => {
+      if (weaponEquipped) {
+        weaponEquipped = false;
+        shooting = false;
+        aiming = false;
+        updateWeaponHud();
+        weaponPanel?.classList.remove('is-open');
+      } else {
+        weaponPanel?.classList.toggle('is-open');
+      }
+    };
     const closeWeaponPanel = () => weaponPanel?.classList.remove('is-open');
     weaponToggle?.addEventListener('click', toggleWeaponPanel);
     weaponClose?.addEventListener('click', closeWeaponPanel);
@@ -1913,6 +1925,41 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     buildWeaponVisual();
     updateWeaponHud();
 
+    const musicButton = document.getElementById('aura-music-toggle') as HTMLButtonElement | null;
+    let musicContext: AudioContext | null = null;
+    let musicNodes: OscillatorNode[] = [];
+    let musicGain: GainNode | null = null;
+    const toggleAmbientMusic = async () => {
+      if (musicContext && musicContext.state === 'running') {
+        musicGain?.gain.setTargetAtTime(0, musicContext.currentTime, 0.35);
+        await musicContext.suspend();
+        if (musicButton) musicButton.textContent = '♫';
+        return;
+      }
+      const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioContextClass) { if (musicButton) musicButton.textContent = '♪'; return; }
+      musicContext ??= new AudioContextClass();
+      await musicContext.resume();
+      if (musicNodes.length === 0) {
+        musicGain = musicContext.createGain();
+        musicGain.gain.value = 0;
+        musicGain.connect(musicContext.destination);
+        const filter = musicContext.createBiquadFilter();
+        filter.type = 'lowpass'; filter.frequency.value = 520; filter.connect(musicGain);
+        [110, 164.81, 220, 261.63].forEach((frequency, index) => {
+          const oscillator = musicContext!.createOscillator();
+          const voiceGain = musicContext!.createGain();
+          oscillator.type = index === 0 ? 'triangle' : 'sine';
+          oscillator.frequency.value = frequency;
+          voiceGain.gain.value = index === 0 ? 0.32 : 0.12;
+          oscillator.connect(voiceGain); voiceGain.connect(filter); oscillator.start();
+          musicNodes.push(oscillator);
+        });
+      }
+      musicGain?.gain.setTargetAtTime(0.13, musicContext.currentTime, 1.2);
+      if (musicButton) musicButton.textContent = '♫ ON';
+    };
+    musicButton?.addEventListener('click', () => { void toggleAmbientMusic(); });
     const jumpButton = document.getElementById('move-jump');
     const jumpTouch = () => { if (grounded) { verticalVelocity = 6.2; grounded = false; } };
     jumpButton?.addEventListener('pointerdown', jumpTouch);
@@ -2243,6 +2290,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     </div>
     <div id="aura-ammo-hud" className="aura-ammo-hud">PISTOLET · 10 / 50</div>
     <div id="aura-speedometer" className="aura-speedometer">À PIED</div><div id="aura-fuel-status" className="aura-fuel-status">RÉSERVOIR · 100%</div>
+    <button id="aura-music-toggle" type="button" aria-label="Activer la musique" title="Ambiance musicale" style={{position:"absolute",zIndex:12,right:70,bottom:18,width:46,height:46,display:"grid",placeItems:"center",padding:0,borderRadius:"50%",border:"1px solid #6ecbff",background:"#10263b",color:"#fff",fontSize:18,fontWeight:800,boxShadow:"0 5px 18px #0008",touchAction:"manipulation"}}>♫</button>
     <button id="aura-voice-button" className="aura-voice-button" type="button" aria-label="Maintenir pour parler" title="Maintenir pour parler" style={{position:"absolute",zIndex:12,right:16,bottom:18,width:46,height:46,display:"grid",placeItems:"center",padding:0,borderRadius:"50%",border:"1px solid #6ecbff",background:"#10263b",color:"#fff",fontSize:20,fontWeight:800,boxShadow:"0 5px 18px #0008",touchAction:"none",userSelect:"none"}}>🎙</button>
     <button className="aura-map-open" onClick={() => setMapOpen(true)}><span>⌖</span> CARTE</button>
     <div className="game-minimap" aria-label="Mini-carte de la ville"><span className="map-label">AURA CITY</span><i className="map-road map-road-one"/><i className="map-road map-road-two"/><i className="map-road map-road-three"/><b id="aura-map-player" /></div>
