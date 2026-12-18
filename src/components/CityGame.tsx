@@ -1408,9 +1408,6 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       joined.onLeave((code: number) => {
         setNetworkStatus(`Déconnecté du monde · code ${code}`);
         cleanupVoice();
-      musicNodes.forEach(node => { try { node.stop(); } catch { /* déjà arrêté */ } });
-      void musicContext?.close();
-      musicButton?.removeEventListener('click', onMusicClick);
       });
       joined.onError((code: number, message: string) => {
         setNetworkStatus(`Erreur multijoueur · ${message || code}`);
@@ -2184,6 +2181,9 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
 
     return () => {
       cancelAnimationFrame(frame);
+      musicNodes.forEach(node => { try { node.stop(); } catch { /* déjà arrêté */ } });
+      void musicContext?.close();
+      musicButton?.removeEventListener('click', onMusicClick);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('resize', resize);
