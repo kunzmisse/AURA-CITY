@@ -1116,16 +1116,16 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       missionTarget = mission ? destinations[mission.job_code] ?? destinations.police : null;
       missionReached = false;
       missionStatus.textContent = mission
-        ? `Objectif : rejoins ${missionTarget?.label ?? 'le point indiqué'} · Récompense : ${mission.reward} AURA · Portefeuille : ${wallet?.balance ?? 0} AURA`
-        : `Aucune mission en cours · Portefeuille : ${wallet?.balance ?? 0} AURA`;
-      if (missionStart) missionStart.hidden = Boolean(mission);
+        ? `MISSION EN COURS : ${mission.mission_title}. Objectif : rejoins ${missionTarget?.label ?? 'le point indiqué'} · Récompense : ${mission.reward} AURA · Portefeuille : ${wallet?.balance ?? 0} AURA`
+        : `MISSION DISPONIBLE : choisis ton métier à la mairie puis accepte une mission pour recevoir ton objectif. Portefeuille : ${wallet?.balance ?? 0} AURA`;
+      if (missionStart) { missionStart.hidden = Boolean(mission); missionStart.textContent = 'ACCEPTER UNE MISSION'; }
       if (missionComplete) missionComplete.hidden = true;
     };
     const startMission = async () => {
       if (!supabase || !missionStatus) return;
       missionStatus.textContent = 'Préparation de ta mission…';
       const { error } = await supabase.rpc('aura_start_job_mission');
-      if (error) { missionStatus.textContent = error.message; return; }
+      if (error) { missionStatus.textContent = error.message.includes('Choisis d’abord un métier') ? 'Choisis d’abord ton métier dans la rubrique EMPLOI de la mairie.' : error.message; return; }
       await refreshMissionState();
     };
     const completeMission = async () => {
@@ -1651,7 +1651,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         player.position.z -= Math.sin(vehicle.rotation.y) * 1.8;
         vehicleSpeed = 0;
         if (vehicleButton) vehicleButton.textContent = '🚗 Entrer';
-      } else if (player.position.distanceTo(vehicle.position) < 5.5) {
+      } else if (player.position.distanceTo(vehicle.position) < 18) {
         driving = true;
         player.visible = false;
         if (vehicleButton) vehicleButton.textContent = '↗ Sortir';
