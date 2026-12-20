@@ -590,75 +590,15 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     mountains.receiveShadow = true;
     scene.add(mountains);
 
-    // Façade maritime d'AURA CITY : plage, baie, marina et jetée en 3D.
-    // Le littoral est construit avec des matériaux PBR et des volumes géométriques,
-    // sans illustration ni décor 2D.
-    const seaMat = new THREE.MeshStandardMaterial({ color: 0x397f91, roughness: 0.24, metalness: 0.12 });
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(520, 150), seaMat);
-    sea.rotation.x = -Math.PI / 2;
-    sea.position.set(0, -0.22, -268);
-    scene.add(sea);
-    const sandMat = new THREE.MeshStandardMaterial({ color: 0xc9b58e, roughness: 1 });
-    const beach = new THREE.Mesh(new THREE.PlaneGeometry(430, 42), sandMat);
-    beach.rotation.x = -Math.PI / 2;
-    beach.position.set(0, -0.08, -190);
-    beach.receiveShadow = true;
-    scene.add(beach);
-    const seawallMat = new THREE.MeshStandardMaterial({ color: 0x777c78, roughness: 0.92 });
-    const seawall = new THREE.Mesh(new THREE.BoxGeometry(430, 1.8, 2.2), seawallMat);
-    seawall.position.set(0, 0.45, -211);
-    scene.add(seawall);
-
-    // Promenade côtière et alignement de palmiers.
-    const promenade = new THREE.Mesh(new THREE.BoxGeometry(430, 0.28, 7), sidewalkMat);
-    promenade.position.set(0, 0.16, -166);
-    scene.add(promenade);
-    for (let x = -202; x <= 202; x += 22) {
-      addRealisticProp(realisticCityProps.palmTree, x, -159, 2.9, x % 2 ? 0.1 : -0.1);
-    }
-
-    // Jetée de plaisance, pontons et petits bateaux statiques.
-    const pierMat = new THREE.MeshStandardMaterial({ color: 0x80664c, roughness: 0.82 });
-    const pier = new THREE.Mesh(new THREE.BoxGeometry(13, 0.7, 57), pierMat);
-    pier.position.set(-62, 0.48, -235);
-    scene.add(pier);
-    for (const x of [-67.8, -56.2]) {
-      for (let z = -260; z <= -212; z += 12) {
-        const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 3.2, 10), pierMat);
-        pile.position.set(x, -0.55, z);
-        scene.add(pile);
-      }
-    }
-    const dockMat = new THREE.MeshStandardMaterial({ color: 0x9b8669, roughness: 0.8 });
-    for (const z of [-253, -231, -209]) {
-      const dock = new THREE.Mesh(new THREE.BoxGeometry(28, 0.45, 3.2), dockMat);
-      dock.position.set(-43, 0.18, z);
-      scene.add(dock);
-    }
-    const boatHullMat = new THREE.MeshStandardMaterial({ color: 0xe7e6df, roughness: 0.48 });
-    const boatGlassMat = new THREE.MeshStandardMaterial({ color: 0x243b4c, metalness: 0.35, roughness: 0.22 });
-    for (const [bx, bz, angle] of [[-25,-250,0.12],[-4,-226,-0.18],[15,-255,0.08],[58,-239,0.2]] as [number,number,number][]) {
-      const boat = new THREE.Group();
-      const hull = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.9, 10), boatHullMat);
-      hull.position.y = 0.15;
-      boat.add(hull);
-      const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.2, 3.2), boatGlassMat);
-      cabin.position.set(0, 1.05, 0.4);
-      boat.add(cabin);
-      boat.position.set(bx, -0.05, bz);
-      boat.rotation.y = angle;
-      scene.add(boat);
-    }
-
     // Grande roue de bord de mer, structure métallique et nacelles.
     const wheelFrameMat = new THREE.MeshStandardMaterial({ color: 0x58666b, metalness: 0.72, roughness: 0.32 });
-    const wheelCenter = new THREE.Vector3(76, 19, -190);
+    const wheelCenter = new THREE.Vector3(-113, 18, -180);
     const wheel = new THREE.Mesh(new THREE.TorusGeometry(15, 0.42, 10, 64), wheelFrameMat);
     wheel.position.copy(wheelCenter);
     scene.add(wheel);
     for (const side of [-1, 1]) {
       const support = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.58, 23, 12), wheelFrameMat);
-      support.position.set(76 + side * 5.2, 10.5, -190);
+      support.position.set(-113 + side * 5.2, 10.5, -180);
       support.rotation.z = side * -0.25;
       scene.add(support);
     }
@@ -669,11 +609,11 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     for (let i = 0; i < 16; i++) {
       const a = i / 16 * Math.PI * 2;
       const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 15, 7), wheelFrameMat);
-      spoke.position.set(76 + Math.cos(a) * 7.5, 19 + Math.sin(a) * 7.5, -190);
+      spoke.position.set(-113 + Math.cos(a) * 7.5, 18 + Math.sin(a) * 7.5, -180);
       spoke.rotation.z = Math.PI / 2 - a;
       scene.add(spoke);
       const gondola = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.8, 1.5), new THREE.MeshStandardMaterial({ color: i % 2 ? 0xd7b66f : 0x789aa2, roughness: 0.5 }));
-      gondola.position.set(76 + Math.cos(a) * 15, 19 + Math.sin(a) * 15 - 1.7, -190);
+      gondola.position.set(-113 + Math.cos(a) * 15, 18 + Math.sin(a) * 15 - 1.7, -180);
       scene.add(gondola);
     }
 
