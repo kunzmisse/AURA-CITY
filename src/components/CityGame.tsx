@@ -592,13 +592,13 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
 
     // Grande roue de bord de mer, structure métallique et nacelles.
     const wheelFrameMat = new THREE.MeshStandardMaterial({ color: 0x58666b, metalness: 0.72, roughness: 0.32 });
-    const wheelCenter = new THREE.Vector3(-113, 18, -180);
+    const wheelCenter = new THREE.Vector3(-88, 18, -76);
     const wheel = new THREE.Mesh(new THREE.TorusGeometry(15, 0.42, 10, 64), wheelFrameMat);
     wheel.position.copy(wheelCenter);
     scene.add(wheel);
     for (const side of [-1, 1]) {
       const support = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.58, 23, 12), wheelFrameMat);
-      support.position.set(-113 + side * 5.2, 10.5, -180);
+      support.position.set(-88 + side * 5.2, 10.5, -76);
       support.rotation.z = side * -0.25;
       scene.add(support);
     }
@@ -609,11 +609,11 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     for (let i = 0; i < 16; i++) {
       const a = i / 16 * Math.PI * 2;
       const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 15, 7), wheelFrameMat);
-      spoke.position.set(-113 + Math.cos(a) * 7.5, 18 + Math.sin(a) * 7.5, -180);
+      spoke.position.set(-88 + Math.cos(a) * 7.5, 18 + Math.sin(a) * 7.5, -76);
       spoke.rotation.z = Math.PI / 2 - a;
       scene.add(spoke);
       const gondola = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.8, 1.5), new THREE.MeshStandardMaterial({ color: i % 2 ? 0xd7b66f : 0x789aa2, roughness: 0.5 }));
-      gondola.position.set(-113 + Math.cos(a) * 15, 18 + Math.sin(a) * 15 - 1.7, -180);
+      gondola.position.set(-88 + Math.cos(a) * 15, 18 + Math.sin(a) * 15 - 1.7, -76);
       scene.add(gondola);
     }
 
@@ -1072,8 +1072,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const seaMat = new THREE.MeshStandardMaterial({ color: 0x087d9a, roughness: 0.28, metalness: 0.08 });
     const sandMat = new THREE.MeshStandardMaterial({ color: 0xd5c49a, roughness: 1 });
     const promenadeMat = new THREE.MeshStandardMaterial({ color: 0x8b765d, roughness: 0.9 });
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(55, 230), seaMat);
-    sea.rotation.x = -Math.PI / 2; sea.position.set(-126, -0.12, 0); scene.add(sea);
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(150, 230), seaMat);
+    sea.rotation.x = -Math.PI / 2; sea.position.set(-170, -0.12, 0); scene.add(sea);
     const beach = new THREE.Mesh(new THREE.PlaneGeometry(15, 215), sandMat);
     beach.rotation.x = -Math.PI / 2; beach.position.set(-94, 0.005, 0); scene.add(beach);
     const promenade = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.18, 210), promenadeMat);
@@ -2136,7 +2136,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const cameraToggle = document.getElementById('aura-camera-toggle');
     const cameraClose = document.getElementById('aura-camera-close');
     const cameraOptions = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-camera-mode]'));
-    const cameraModes = { close: { distance: 4.5, height: 2.0, label: 'PROCHE' }, standard: { distance: 13, height: 5.2, label: 'STANDARD' }, far: { distance: 38, height: 13, label: 'ÉLOIGNÉE' } };
+    const cameraModes = { close: { distance: 4.5, height: 2.0, label: 'PROCHE' }, standard: { distance: 105, height: 32, label: 'STANDARD' }, far: { distance: 145, height: 44, label: 'ÉLOIGNÉE' } };
     let cameraMode: keyof typeof cameraModes = 'standard';
     try {
       const savedMode = window.localStorage.getItem('aura-camera-mode');
@@ -2368,7 +2368,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const clock = new THREE.Clock();
     let verticalVelocity = 0;
     let grounded = true;
-    let cameraYaw = Math.PI;
+    let cameraYaw = Math.PI / 2;
     let cameraPitch = 0;
     let cameraPointer: number | null = null;
     let cameraZoom = 0;
