@@ -1007,10 +1007,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const frontWheelGroups: THREE.Group[] = [];
     const vehicleLoader = new GLTFLoader();
     const vehicleModelUrls = [
-      'https://cdn.mint.gg/owned-artifacts/ae7f89e79ee0f1ac526fe373eaf9c452a6e4840aebdeeca741fa8aac7dd50947',
-      'https://cdn.mint.gg/owned-artifacts/925ca97df63c57783b5a6fa5c456f2c91a097e42342f5af345553e3425cda555',
-      'https://cdn.mint.gg/owned-artifacts/dd36fbf555e89d61484236d00643b3b5fb1b617a2944090ef9a8a751a2e70294',
-      'https://cdn.mint.gg/owned-artifacts/acc954efb46bff72fba0f3f1135e5a658b6bce6c5882ff1c2259c78f5ab1bfe4'
+      'https://cdn.mint.gg/owned-artifacts/a60a5a2cef62fb81063937cdadca51d8dce06bd6f2336c466f22bbfd9282a922', // berline moderne blanche
+      'https://cdn.mint.gg/owned-artifacts/7ae6770e24d862e6a37159c4ad4b15465576bf93240b7e6a865b146fa28751e0', // compacte électrique verte
+      'https://cdn.mint.gg/owned-artifacts/33f674456fafb7081b21627eea28d99ce66939f1f4750dcb8f1c96e36ed9baaa', // compacte électrique bleue
+      'https://cdn.mint.gg/owned-artifacts/8613efbd52c92ba1b9c577dc3845483bdc53861edad274584ec178b602b27cef' // voiture sportive gris métallisé
     ];
     const vehicleModelCache = new Map<string, Promise<THREE.Group>>();
     const getVehicleModel = (url: string) => {
@@ -1023,43 +1023,44 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
       return pending;
     };
+    const createVehicleModelInstance = async (index: number) => {
+      const url = vehicleModelUrls[THREE.MathUtils.clamp(Math.trunc(index), 0, vehicleModelUrls.length - 1)];
+      const source = await getVehicleModel(url);
+      const model = source.clone(true);
+      model.updateMatrixWorld(true);
+      const initialBounds = new THREE.Box3().setFromObject(model);
+      const initialSize = new THREE.Vector3();
+      initialBounds.getSize(initialSize);
+      if (initialSize.z <= 0 || initialSize.y <= 0) throw new Error('Dimensions du modèle invalides');
+      model.scale.setScalar(3.85 / initialSize.z);
+      model.updateMatrixWorld(true);
+      const bounds = new THREE.Box3().setFromObject(model);
+      const center = bounds.getCenter(new THREE.Vector3());
+      model.position.set(-center.x, -bounds.min.y, -center.z);
+      model.traverse(object => {
+        if (object instanceof THREE.Mesh) {
+          object.castShadow = true;
+          object.receiveShadow = true;
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          materials.forEach(material => {
+            const pbr = material as THREE.MeshStandardMaterial;
+            pbr.envMapIntensity = 1.35;
+            if (pbr.roughness > 0.42) pbr.roughness = 0.42;
+          });
+        }
+      });
+      return model;
+    };
     let vehicleLoadVersion = 0;
     const loadVehicleVisual = async (index: number) => {
       const version = ++vehicleLoadVersion;
       const url = vehicleModelUrls[index];
       try {
-        const source = await getVehicleModel(url);
+        const model = await createVehicleModelInstance(index);
         if (version !== vehicleLoadVersion) return;
-        const model = source.clone(true);
-        model.updateMatrixWorld(true);
-        const initialBounds = new THREE.Box3().setFromObject(model);
-        const initialSize = new THREE.Vector3();
-        initialBounds.getSize(initialSize);
-        if (initialSize.z <= 0 || initialSize.y <= 0) throw new Error('Dimensions du modèle invalides');
-        model.scale.setScalar(3.85 / initialSize.z);
-        model.updateMatrixWorld(true);
-        const bounds = new THREE.Box3().setFromObject(model);
-        const center = bounds.getCenter(new THREE.Vector3());
-        model.position.set(-center.x, -bounds.min.y, -center.z);
-        model.traverse(object => {
-          if (object instanceof THREE.Mesh) {
-            object.castShadow = true;
-            object.receiveShadow = true;
-            const materials = Array.isArray(object.material) ? object.material : [object.material];
-            materials.forEach(material => {
-              const pbr = material as THREE.MeshStandardMaterial;
-              pbr.envMapIntensity = 1.35;
-              if (pbr.roughness > 0.42) pbr.roughness = 0.42;
-            });
-          }
-        });
         vehicle.clear();
         vehicle.add(model);
         vehicle.scale.set(1, 1, 1);
-        remoteVehicles.forEach((remoteVehicle) => {
-          remoteVehicle.clear();
-          remoteVehicle.add(cloneVehicleVisual());
-        });
       } catch (error) {
         console.warn('AURA RP : impossible de charger le modèle 3D du véhicule', url, error);
       }
@@ -1300,10 +1301,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     };
     refuelButton?.addEventListener('click', refuelVehicle);
     const vehicleCatalog = [
-      { name: 'NEBULA SPORT', type: 'Supercar', description: 'Coupé sportive · carrosserie détaillée' },
-      { name: 'AURA TUNER', type: 'Coupé JDM', description: 'Style street · jantes sport et aileron' },
-      { name: 'CITY MUSCLE', type: 'Muscle car', description: 'Grand capot · silhouette musclée' },
-      { name: 'NIGHT GT', type: 'Coupé premium', description: 'Ligne élégante · finition brillante' }
+      { name: 'BERLINE ÉLÉGANCE', type: 'Berline moderne', description: 'Quatre portes · peinture brillante · toit panoramique' },
+      { name: 'CITY COMPACTE', type: 'Compacte électrique', description: 'Format urbain · vitres teintées · jantes alliage' },
+      { name: 'ELECTRA BLEUE', type: 'Compacte électrique', description: 'Silhouette cinq portes · finition satinée' },
+      { name: 'GT SPORT GRISE', type: 'Coupé sportif', description: 'Carrosserie basse · entrées d’air · aileron arrière' }
     ];
     let selectedVehicleIndex = 0;
     const applyVehicleSelection = (index: number) => {
@@ -1323,6 +1324,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     let room: any = null;
     const remotePlayers = new Map<string, THREE.Group>();
     const remoteVehicles = new Map<string, THREE.Group>();
+    const remoteVehicleModelIndices = new Map<string, number>();
+    const remoteVehicleLoadVersions = new Map<string, number>();
     const cloneVehicleVisual = () => {
       const clone = vehicle.clone(true);
       clone.position.set(0, 0, 0);
@@ -1649,7 +1652,6 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         remotePlayers.set(sessionId, avatar);
         const remoteVehicle = new THREE.Group();
         remoteVehicle.visible = false;
-        remoteVehicle.add(cloneVehicleVisual());
         scene.add(remoteVehicle);
         remoteVehicles.set(sessionId, remoteVehicle);
         const applyRemoteState = () => {
@@ -1660,6 +1662,17 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           remoteVehicle.visible = remoteDriving;
           remoteVehicle.position.set(Number(remote.vehicleX) || 0, 0, Number(remote.vehicleZ) || 0);
           remoteVehicle.rotation.y = Number(remote.vehicleRotation) || 0;
+          const requestedModel = THREE.MathUtils.clamp(Math.trunc(Number(remote.vehicleModel) || 0), 0, vehicleModelUrls.length - 1);
+          if (remoteVehicleModelIndices.get(sessionId) !== requestedModel) {
+            remoteVehicleModelIndices.set(sessionId, requestedModel);
+            const loadVersion = (remoteVehicleLoadVersions.get(sessionId) || 0) + 1;
+            remoteVehicleLoadVersions.set(sessionId, loadVersion);
+            void createVehicleModelInstance(requestedModel).then(model => {
+              if (remoteVehicles.get(sessionId) !== remoteVehicle || remoteVehicleLoadVersions.get(sessionId) !== loadVersion) return;
+              remoteVehicle.clear();
+              remoteVehicle.add(model);
+            }).catch(error => console.warn('AURA RP : modèle du véhicule distant indisponible', requestedModel, error));
+          }
           const remoteAnimator = remoteAnimators.get(sessionId);
           if (remoteAnimator) remoteAnimator.speed = remoteDriving ? 0 : remote.running ? 3.5 : remote.moving ? 1.3 : 0;
         };
@@ -1694,6 +1707,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           remoteVehicle.clear();
           remoteVehicles.delete(sessionId);
         }
+        remoteVehicleModelIndices.delete(sessionId);
+        remoteVehicleLoadVersions.delete(sessionId);
         const avatar = remotePlayers.get(sessionId);
         if (avatar) {
           scene.remove(avatar);
