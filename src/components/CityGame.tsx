@@ -28,15 +28,17 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x9eaaae);
-    scene.fog = new THREE.Fog(0x9aa3a3, 42, 190);
+    scene.fog = new THREE.Fog(0x9aa3a3, 75, 390);
 
-    const camera = new THREE.PerspectiveCamera(65, host.clientWidth / host.clientHeight, 0.1, 260);
+    const camera = new THREE.PerspectiveCamera(65, host.clientWidth / host.clientHeight, 0.1, 520);
     camera.position.set(0, 5, 9);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(host.clientWidth, host.clientHeight);
     renderer.domElement.style.touchAction = 'none';
+    renderer.domElement.style.background = '#9eaaae';
+    renderer.domElement.style.cursor = 'grab';
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -131,10 +133,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     asphaltDiffuse.colorSpace = THREE.SRGBColorSpace;
     asphaltDiffuse.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
     const groundTexture = asphaltDiffuse.clone();
-    groundTexture.repeat.set(28, 28);
+    groundTexture.repeat.set(56, 56);
     groundTexture.needsUpdate = true;
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(220, 220),
+      new THREE.PlaneGeometry(420, 420),
       new THREE.MeshStandardMaterial({ color: 0xb9b9b9, map: groundTexture, roughness: 1, metalness: 0 })
     );
     ground.rotation.x = -Math.PI / 2;
@@ -868,22 +870,39 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const parkGrassMat = new THREE.MeshStandardMaterial({ color: 0x39734b, roughness: 1 });
     const parkPathMat = new THREE.MeshStandardMaterial({ color: 0xc4b99e, roughness: 1 });
     const parkWaterMat = new THREE.MeshStandardMaterial({ color: 0x278da0, roughness: 0.24, metalness: 0.08 });
-    const park = new THREE.Mesh(new THREE.PlaneGeometry(19, 190), parkGrassMat);
-    park.rotation.x = -Math.PI / 2; park.position.set(94, 0.018, 0); scene.add(park);
-    const parkPath = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.08, 184), parkPathMat);
-    parkPath.position.set(94, 0.08, 0); scene.add(parkPath);
-    const pond = new THREE.Mesh(new THREE.CircleGeometry(5.5, 28), parkWaterMat);
-    pond.rotation.x = -Math.PI / 2; pond.position.set(94, 0.07, -38); scene.add(pond);
-    for (let z = -82; z <= 82; z += 20) {
-      for (const x of [88, 100]) {
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 2.7, 8), treeTrunkMat);
-        trunk.position.set(x, 1.35, z); trunk.castShadow = true; scene.add(trunk);
-        const crown = new THREE.Mesh(new THREE.SphereGeometry(1.45, 10, 8), foliageMat);
-        crown.position.set(x, 3.25, z); crown.castShadow = true; scene.add(crown);
-      }
-      const bench = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.16, 0.48), benchMat);
-      bench.position.set(94, 0.62, z + 7); scene.add(bench);
+    const park = new THREE.Mesh(new THREE.PlaneGeometry(78, 168), parkGrassMat);
+    park.rotation.x = -Math.PI / 2; park.position.set(128, 0.018, 0); scene.add(park);
+    // Grand parc paysager visitable : promenades croisées, roseraie, lac et belvédère.
+    const parkMainPath = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.1, 158), parkPathMat);
+    parkMainPath.position.set(128, 0.08, 0); scene.add(parkMainPath);
+    const parkCrossPath = new THREE.Mesh(new THREE.BoxGeometry(70, 0.1, 3.8), parkPathMat);
+    parkCrossPath.position.set(128, 0.08, 24); scene.add(parkCrossPath);
+    const parkLoop = new THREE.Mesh(new THREE.RingGeometry(22, 24, 64), parkPathMat);
+    parkLoop.rotation.x = -Math.PI / 2; parkLoop.position.set(128, 0.09, -34); scene.add(parkLoop);
+    const pond = new THREE.Mesh(new THREE.CircleGeometry(15, 48), parkWaterMat);
+    pond.rotation.x = -Math.PI / 2; pond.position.set(128, 0.075, -34); scene.add(pond);
+    const island = new THREE.Mesh(new THREE.CircleGeometry(3.2, 24), parkGrassMat);
+    island.rotation.x = -Math.PI / 2; island.position.set(128, 0.09, -34); scene.add(island);
+    const gardenBedMat = new THREE.MeshStandardMaterial({ color: 0x6f7651, roughness: 1 });
+    for (let i = 0; i < 12; i++) {
+      const angle = i * Math.PI / 6;
+      const bed = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.3, 0.35, 18), gardenBedMat);
+      bed.position.set(128 + Math.cos(angle) * 29, 0.18, -34 + Math.sin(angle) * 29); scene.add(bed);
     }
+    // Plusieurs dizaines de vrais modèles 3D texturés, plutôt que des arbres/bancs dessinés.
+    for (let z = -72; z <= 72; z += 12) {
+      for (const x of [96, 108, 148, 160]) {
+        addRealisticProp(realisticCityProps.palmTree, x, z, 2.8, (x + z) % 2 ? 0.12 : -0.12);
+      }
+    }
+    for (let z = -66; z <= 66; z += 22) {
+      addRealisticProp(realisticCityProps.parkBench, 128, z, 1.05, Math.PI / 2);
+      addRealisticProp(realisticCityProps.parkBench, 116, z + 5, 1.05, -Math.PI / 2);
+    }
+    const overlook = new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 0.35, 40), promenadeMat);
+    overlook.position.set(128, 0.18, -59); scene.add(overlook);
+    addRealisticProp(realisticCityProps.ledStreetLight, 128, 78, 2.8);
+    addRealisticProp(realisticCityProps.ledStreetLight, 124, 78, 2.8);
 
     const player = new THREE.Group();
     // Avatar humain stylisé : proportions plus naturelles, vêtements séparés et détails du visage.
@@ -1003,7 +1022,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
 
     // Véhicules GLB réalistes : carrosseries et textures intégrées.
     const vehicle = new THREE.Group();
-    const wheelGroups: THREE.Group[] = [];
+    const wheelGroups: THREE.Object3D[] = [];
     const frontWheelGroups: THREE.Group[] = [];
     const vehicleLoader = new GLTFLoader();
     const vehicleModelUrls = [
@@ -1038,6 +1057,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       const center = bounds.getCenter(new THREE.Vector3());
       model.position.set(-center.x, -bounds.min.y, -center.z);
       model.traverse(object => {
+        if (/wheel|tyre|tire|roue/i.test(object.name)) wheelGroups.push(object);
         if (object instanceof THREE.Mesh) {
           object.castShadow = true;
           object.receiveShadow = true;
@@ -1059,6 +1079,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         const model = await createVehicleModelInstance(index);
         if (version !== vehicleLoadVersion) return;
         vehicle.clear();
+        wheelGroups.length = 0;
+        model.traverse(object => { if (/wheel|tyre|tire|roue/i.test(object.name)) wheelGroups.push(object); });
         vehicle.add(model);
         vehicle.scale.set(1, 1, 1);
       } catch (error) {
@@ -1269,10 +1291,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const updateGpsRoute = (position: THREE.Vector3) => {
       const destination = mapDestinationPointRef.current;
       if (!destination) { gpsRoute.visible = false; return; }
-      const playerMapX = 50 + position.x * 0.45;
-      const playerMapZ = 50 + position.z * 0.45;
-      const targetMapX = 50 + destination.x * 0.45;
-      const targetMapZ = 50 + destination.z * 0.45;
+      const playerMapX = 50 + position.x * 0.22;
+      const playerMapZ = 50 + position.z * 0.22;
+      const targetMapX = 50 + destination.x * 0.22;
+      const targetMapZ = 50 + destination.z * 0.22;
       document.getElementById('aura-map-route-line')?.setAttribute('points', `${playerMapX},${playerMapZ} ${playerMapX},${targetMapZ} ${targetMapX},${targetMapZ}`);
       const roadX = Math.abs(position.x) < 9 ? 0 : (position.x < 0 ? -9 : 9);
       const roadZ = Math.abs(destination.z) < 9 ? 0 : (destination.z < 0 ? -9 : 9);
@@ -2126,8 +2148,9 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     let previousPointerX = 0;
     let previousPointerY = 0;
     const onCameraPointerDown = (event: PointerEvent) => {
-      if (event.pointerType === 'mouse' && event.button === 0) return;
+      if (event.pointerType === 'mouse' && event.button !== 0 && event.button !== 2) return;
       cameraPointer = event.pointerId;
+      renderer.domElement.style.cursor = 'grabbing';
       previousPointerX = event.clientX;
       previousPointerY = event.clientY;
       renderer.domElement.setPointerCapture(event.pointerId);
@@ -2142,6 +2165,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const onCameraPointerUp = (event: PointerEvent) => {
       if (cameraPointer !== event.pointerId) return;
       cameraPointer = null;
+      renderer.domElement.style.cursor = 'grab';
       if (renderer.domElement.hasPointerCapture(event.pointerId)) renderer.domElement.releasePointerCapture(event.pointerId);
     };
     renderer.domElement.addEventListener('pointerdown', onCameraPointerDown);
@@ -2263,8 +2287,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         const nextCar = vehicle.position.clone().addScaledVector(carForward, vehicleSpeed * delta);
         const carBlocked = buildingColliders.some(box => nextCar.x > box.minX - 1.1 && nextCar.x < box.maxX + 1.1 && nextCar.z > box.minZ - 1.8 && nextCar.z < box.maxZ + 1.8);
         if (!carBlocked) vehicle.position.copy(nextCar); else vehicleSpeed = 0;
-        vehicle.position.x = THREE.MathUtils.clamp(vehicle.position.x, -100, 100);
-        vehicle.position.z = THREE.MathUtils.clamp(vehicle.position.z, -100, 100);
+        vehicle.position.x = THREE.MathUtils.clamp(vehicle.position.x, -200, 200);
+        vehicle.position.z = THREE.MathUtils.clamp(vehicle.position.z, -200, 200);
         player.position.copy(vehicle.position);
         player.rotation.y = vehicle.rotation.y;
       } else if (direction.lengthSq() > 0) {
@@ -2285,12 +2309,12 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         verticalVelocity = 0;
         grounded = true;
       }
-      player.position.x = THREE.MathUtils.clamp(player.position.x, -100, 100);
-      player.position.z = THREE.MathUtils.clamp(player.position.z, -100, 100);
+      player.position.x = THREE.MathUtils.clamp(player.position.x, -200, 200);
+      player.position.z = THREE.MathUtils.clamp(player.position.z, -200, 200);
       if (speedometer) speedometer.textContent = driving ? `${Math.round(Math.abs(vehicleSpeed) * 3.6)} KM/H` : 'À PIED';
       if (mapMarker) {
-        const mapX = 50 + player.position.x * 0.45;
-        const mapZ = 50 + player.position.z * 0.45;
+        const mapX = 50 + player.position.x * 0.22;
+        const mapZ = 50 + player.position.z * 0.22;
         mapMarker.style.left = `${mapX}%`;
         mapMarker.style.top = `${mapZ}%`;
         const largeMapMarker = document.getElementById('aura-map-player-large');
@@ -2322,7 +2346,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         weaponUpperArmBone.rotation.z = aiming ? -0.42 : 0;
         weaponForearmBone.rotation.x = aiming ? -0.58 : 0;
       }
-      composer.render();
+      try { composer.render(); } catch (renderError) {
+        console.warn('AURA CITY : pipeline graphique indisponible, rendu direct activé.', renderError);
+        renderer.render(scene, camera);
+      }
     };
     animate();
 
