@@ -156,12 +156,12 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       });
     };
     const roadMat = makeRoadMaterial(1.5, 18);
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(18, 210), roadMat);
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(28, 390), makeRoadMaterial(2.2, 34));
     road.rotation.x = -Math.PI / 2;
     road.position.y = 0.015;
     road.receiveShadow = true;
     scene.add(road);
-    const crossRoad = new THREE.Mesh(new THREE.PlaneGeometry(210, 14), makeRoadMaterial(18, 1.5));
+    const crossRoad = new THREE.Mesh(new THREE.PlaneGeometry(390, 24), makeRoadMaterial(34, 2));
     crossRoad.rotation.x = -Math.PI / 2;
     crossRoad.position.y = 0.02;
     crossRoad.receiveShadow = true;
@@ -169,35 +169,75 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
 
     // Réseau d'avenues secondaires pour relier les nouveaux quartiers.
     for (const avenueX of [-75, -25, 25, 75]) {
-      const avenue = new THREE.Mesh(new THREE.PlaneGeometry(11, 390), makeRoadMaterial(1, 34));
+      const avenue = new THREE.Mesh(new THREE.PlaneGeometry(20, 390), makeRoadMaterial(1.8, 34));
       avenue.rotation.x = -Math.PI / 2; avenue.position.set(avenueX, 0.018, 0); avenue.receiveShadow = true; scene.add(avenue);
     }
     for (const avenueZ of [-75, 75, 150]) {
-      const avenue = new THREE.Mesh(new THREE.PlaneGeometry(390, 11), makeRoadMaterial(34, 1));
+      const avenue = new THREE.Mesh(new THREE.PlaneGeometry(390, 20), makeRoadMaterial(34, 1.8));
       avenue.rotation.x = -Math.PI / 2; avenue.position.set(0, 0.019, avenueZ); avenue.receiveShadow = true; scene.add(avenue);
+    }
+
+    // Marquages routiers réalistes sur les quatre grands axes élargis.
+    const avenueLineMat = new THREE.MeshBasicMaterial({ color: 0xf2eee0 });
+    const avenueCenterMat = new THREE.MeshBasicMaterial({ color: 0xf1c85a });
+    for (const avenueX of [-75, -25, 25, 75]) {
+      for (let z = -185; z <= 185; z += 14) {
+        const centerDash = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.045, 6.5), avenueCenterMat);
+        centerDash.position.set(avenueX, 0.075, z);
+        scene.add(centerDash);
+        for (const laneX of [-5.4, 5.4]) {
+          const laneDash = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 5.2), avenueLineMat);
+          laneDash.position.set(avenueX + laneX, 0.07, z + 1.5);
+          scene.add(laneDash);
+        }
+      }
+    }
+    for (const avenueZ of [-75, 75, 150]) {
+      for (let x = -185; x <= 185; x += 14) {
+        const laneDash = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.045, 0.2), avenueLineMat);
+        laneDash.position.set(x, 0.075, avenueZ);
+        scene.add(laneDash);
+      }
     }
 
     // Canal paysager et quatre ponts routiers praticables.
     const canalMat = new THREE.MeshStandardMaterial({ color: 0x426f7d, roughness: 0.2, metalness: 0.08 });
-    const canal = new THREE.Mesh(new THREE.PlaneGeometry(390, 15), canalMat);
+    const canal = new THREE.Mesh(new THREE.PlaneGeometry(390, 18), canalMat);
     canal.rotation.x = -Math.PI / 2; canal.position.set(0, -0.035, 112); scene.add(canal);
     const bridgeDeckMat = new THREE.MeshStandardMaterial({ color: 0x777d7d, roughness: 0.86 });
     const bridgeRailMat = new THREE.MeshStandardMaterial({ color: 0x39464d, metalness: 0.68, roughness: 0.38 });
     for (const bridgeX of [-75, -25, 25, 75]) {
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(12, 0.65, 34), bridgeDeckMat);
-      deck.position.set(bridgeX, 0.55, 112); deck.receiveShadow = true; deck.castShadow = true; scene.add(deck);
-      const asphaltDeck = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 33), makeRoadMaterial(1, 3));
-      asphaltDeck.rotation.x = -Math.PI / 2; asphaltDeck.position.set(bridgeX, 0.89, 112); scene.add(asphaltDeck);
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(21, 0.85, 40), bridgeDeckMat);
+      deck.position.set(bridgeX, 0.62, 112); deck.receiveShadow = true; deck.castShadow = true; scene.add(deck);
+      const asphaltDeck = new THREE.Mesh(new THREE.PlaneGeometry(19, 39), makeRoadMaterial(1.8, 3.6));
+      asphaltDeck.rotation.x = -Math.PI / 2; asphaltDeck.position.set(bridgeX, 1.06, 112); scene.add(asphaltDeck);
+      // Rampas de raccordement pour relier réellement le tablier aux avenues.
+      for (const end of [-1, 1]) {
+        const ramp = new THREE.Mesh(new THREE.BoxGeometry(20, 0.72, 10), bridgeDeckMat);
+        ramp.position.set(bridgeX, 0.38, 112 + end * 24);
+        ramp.rotation.x = end * 0.075;
+        ramp.receiveShadow = true; ramp.castShadow = true; scene.add(ramp);
+        const rampSurface = new THREE.Mesh(new THREE.PlaneGeometry(19, 9.8), makeRoadMaterial(1.8, 1));
+        rampSurface.rotation.x = -Math.PI / 2 + end * 0.075;
+        rampSurface.position.set(bridgeX, 0.76, 112 + end * 24);
+        scene.add(rampSurface);
+      }
+      // Ligne axiale jaune continue par segments, bien visible sur chaque pont.
+      for (let dz = -17; dz <= 17; dz += 6) {
+        const bridgeMark = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.035, 3.2), centerPaint);
+        bridgeMark.position.set(bridgeX, 1.095, 112 + dz);
+        scene.add(bridgeMark);
+      }
       for (const side of [-1, 1]) {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.15, 34), bridgeRailMat);
-        rail.position.set(bridgeX + side * 5.7, 1.38, 112); rail.castShadow = true; scene.add(rail);
-        for (let z = 96; z <= 128; z += 4) {
-          const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.5, 0.24), bridgeRailMat);
-          post.position.set(bridgeX + side * 5.7, 1.35, z); scene.add(post);
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.25, 40), bridgeRailMat);
+        rail.position.set(bridgeX + side * 10.1, 1.55, 112); rail.castShadow = true; scene.add(rail);
+        for (let z = 94; z <= 130; z += 4) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.6, 0.3), bridgeRailMat);
+          post.position.set(bridgeX + side * 10.1, 1.5, z); scene.add(post);
         }
       }
       for (const z of [94.5, 129.5]) {
-        const abutment = new THREE.Mesh(new THREE.BoxGeometry(13, 1.8, 2), new THREE.MeshStandardMaterial({ color: 0x85827b, roughness: 0.95 }));
+        const abutment = new THREE.Mesh(new THREE.BoxGeometry(22, 2, 2.5), new THREE.MeshStandardMaterial({ color: 0x85827b, roughness: 0.95 }));
         abutment.position.set(bridgeX, -0.25, z); scene.add(abutment);
       }
     }
@@ -217,10 +257,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       curb.position.set(x, 0.19, z);
       scene.add(curb);
     };
-    addSidewalk(2.2, 210, -10.1, 0);
-    addSidewalk(2.2, 210, 10.1, 0);
-    addSidewalk(210, 1.8, 0, -8.0);
-    addSidewalk(210, 1.8, 0, 8.0);
+    addSidewalk(3.2, 390, -16.2, 0);
+    addSidewalk(3.2, 390, 16.2, 0);
+    addSidewalk(390, 3.0, 0, -14.0);
+    addSidewalk(390, 3.0, 0, 14.0);
 
     // Lampadaires urbains photoréalistes GLB, avec textures PBR embarquées.
     for (let z = -90; z <= 90; z += 30) {
