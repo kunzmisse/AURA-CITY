@@ -6,7 +6,6 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { createCharacter } from 'ara3d';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Client, getStateCallbacks } from 'colyseus.js';
 import { supabase } from '../lib/supabase';
 
@@ -1520,13 +1519,28 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       });
       const addRemotePlayer = (remote: any, sessionId: string) => {
         if (sessionId === joined.sessionId || remotePlayers.has(sessionId)) return;
-        const avatar = cloneSkeleton(player) as THREE.Group;
-        avatar.traverse((object) => {
-          if (!(object instanceof THREE.Mesh)) return;
-          const original = object.material;
-          if (Array.isArray(original)) object.material = original.map(material => material.clone());
-          else object.material = original.clone();
-        });
+        // Un avatar visible immédiatement, même si le modèle détaillé charge lentement.
+        const avatar = new THREE.Group();
+        const fallbackBody = new THREE.Mesh(
+          new THREE.CapsuleGeometry(0.32, 0.82, 4, 8),
+          new THREE.MeshStandardMaterial({
+            color: typeof remote.outfitColor === 'string' ? remote.outfitColor : '#263b58',
+            roughness: 0.82
+          })
+        );
+        fallbackBody.position.y = 0.92;
+        fallbackBody.castShadow = true;
+        avatar.add(fallbackBody);
+        const fallbackHead = new THREE.Mesh(
+          new THREE.SphereGeometry(0.22, 14, 12),
+          new THREE.MeshStandardMaterial({
+            color: typeof remote.skinTone === 'string' ? remote.skinTone : '#c88962',
+            roughness: 0.9
+          })
+        );
+        fallbackHead.position.y = 1.58;
+        fallbackHead.castShadow = true;
+        avatar.add(fallbackHead);
         const nameCanvas = document.createElement('canvas');
         nameCanvas.width = 512; nameCanvas.height = 96;
         const nameContext = nameCanvas.getContext('2d');
@@ -1932,51 +1946,32 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     updateWeaponHud();
 
     const musicButton = document.getElementById('aura-music-toggle') as HTMLButtonElement | null;
-    let musicContext: AudioContext | null = null;
-    let musicNodes: OscillatorNode[] = [];
-    let musicGain: GainNode | null = null;
+    const gameMusic = new Audio(
+      'https://raw.githubusercontent.com/zuujis-cc0/opengameart-music-19/main/lo-fi-and-chill-collection/lo-fi_and_chill_lofi_collection/Lo-Fi%20And%20Chill%20%28Lofi%20Collection%29/02%20HoliznaCC0%20-%20Keeping%20Cool.mp3'
+    );
+    gameMusic.loop = true;
+    gameMusic.preload = 'none';
+    gameMusic.volume = 0.16;
     let musicStarted = false;
-    const startAmbientMusic = async () => {
-      const AudioContextClass = window.AudioContext;
-      if (!AudioContextClass) { if (musicButton) musicButton.textContent = '♪'; return; }
-      musicContext ??= new AudioContextClass();
-      try { await musicContext.resume(); } catch { return; }
-      if (musicStarted) return;
-      if (musicNodes.length === 0) {
-        musicGain = musicContext.createGain();
-        musicGain.gain.value = 0;
-        musicGain.connect(musicContext.destination);
-        const filter = musicContext.createBiquadFilter();
-        filter.type = 'lowpass'; filter.frequency.value = 520; filter.connect(musicGain);
-        [110, 164.81, 220, 261.63].forEach((frequency, index) => {
-          const oscillator = musicContext!.createOscillator();
-          const voiceGain = musicContext!.createGain();
-          oscillator.type = index === 0 ? 'triangle' : 'sine';
-          oscillator.frequency.value = frequency;
-          voiceGain.gain.value = index === 0 ? 0.32 : 0.12;
-          oscillator.connect(voiceGain); voiceGain.connect(filter); oscillator.start();
-          musicNodes.push(oscillator);
-        });
-      }
-      musicGain?.gain.setTargetAtTime(0.13, musicContext.currentTime, 1.2);
-      musicStarted = true;
-      if (musicButton) musicButton.textContent = 'SON ON';
-    };
     const toggleAmbientMusic = async () => {
-      if (musicStarted && musicContext?.state === 'running') {
-        musicGain?.gain.setTargetAtTime(0, musicContext.currentTime, 0.35);
+      if (!musicButton) return;
+      if (musicStarted) {
+        gameMusic.pause();
         musicStarted = false;
-        if (musicButton) musicButton.textContent = 'SON OFF';
+        musicButton.textContent = 'MUSIQUE OFF';
         return;
       }
-      await startAmbientMusic();
+      try {
+        await gameMusic.play();
+        musicStarted = true;
+        musicButton.textContent = 'MUSIQUE ON';
+      } catch (error) {
+        musicButton.textContent = 'MUSIQUE INDISPONIBLE';
+        console.warn('AURA music playback failed', error);
+      }
     };
     const onMusicClick = () => { void toggleAmbientMusic(); };
-    const unlockMusicOnFirstTouch = (event: Event) => { if (event.target === musicButton) return; void startAmbientMusic(); };
     musicButton?.addEventListener('click', onMusicClick);
-    window.addEventListener('pointerdown', unlockMusicOnFirstTouch, { once: true, capture: true });
-    window.addEventListener('keydown', unlockMusicOnFirstTouch, { once: true, capture: true });
-    void startAmbientMusic();
     const jumpButton = document.getElementById('move-jump');
     const jumpTouch = () => { if (grounded) { verticalVelocity = 6.2; grounded = false; } };
     jumpButton?.addEventListener('pointerdown', jumpTouch);
@@ -2200,11 +2195,9 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
 
     return () => {
       cancelAnimationFrame(frame);
-      musicNodes.forEach(node => { try { node.stop(); } catch { /* déjà arrêté */ } });
-      void musicContext?.close();
+      gameMusic.pause();
+      gameMusic.currentTime = 0;
       musicButton?.removeEventListener('click', onMusicClick);
-      window.removeEventListener('pointerdown', unlockMusicOnFirstTouch, true);
-      window.removeEventListener('keydown', unlockMusicOnFirstTouch, true);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('resize', resize);
@@ -2313,7 +2306,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     <button id="aura-weapon-toggle" type="button" aria-label="Ouvrir l’armurerie ou ranger l’équipement" style={{position:"absolute",zIndex:12,right:16,top:82,minWidth:112,height:38,padding:"0 12px",borderRadius:12,border:"1px solid #6ecbff",background:"#10263b",color:"#fff",fontSize:11,fontWeight:800,letterSpacing:1,boxShadow:"0 5px 18px #0008",touchAction:"manipulation"}}>ARMURERIE</button>
     <div id="aura-ammo-hud" className="aura-ammo-hud">PISTOLET · 10 / 50</div>
     <div id="aura-speedometer" className="aura-speedometer">À PIED</div><div id="aura-fuel-status" className="aura-fuel-status">RÉSERVOIR · 100%</div>
-    <button id="aura-music-toggle" type="button" aria-label="Activer la musique" title="Ambiance musicale" style={{position:"absolute",zIndex:12,right:96,bottom:18,minWidth:76,height:46,display:"grid",placeItems:"center",padding:"0 10px",borderRadius:24,border:"1px solid #6ecbff",background:"#10263b",color:"#fff",fontSize:12,fontWeight:800,boxShadow:"0 5px 18px #0008",touchAction:"manipulation"}}>SON OFF</button>
+    <button id="aura-music-toggle" type="button" aria-label="Activer la musique" title="Ambiance musicale" style={{position:"absolute",zIndex:12,right:96,bottom:18,minWidth:76,height:46,display:"grid",placeItems:"center",padding:"0 10px",borderRadius:24,border:"1px solid #6ecbff",background:"#10263b",color:"#fff",fontSize:12,fontWeight:800,boxShadow:"0 5px 18px #0008",touchAction:"manipulation"}}>MUSIQUE OFF</button>
     <button id="aura-voice-button" className="aura-voice-button" type="button" aria-label="Activer ou couper le microphone" title="Activer ou couper le microphone" style={{position:"absolute",zIndex:12,right:16,bottom:18,width:72,height:46,display:"grid",placeItems:"center",padding:0,borderRadius:"50%",border:"1px solid #6ecbff",background:"#10263b",color:"#fff",fontSize:20,fontWeight:800,boxShadow:"0 5px 18px #0008",touchAction:"none",userSelect:"none"}}>MIC OFF</button>
     <button className="aura-map-open" onClick={() => setMapOpen(true)}><span>⌖</span> CARTE</button>
     <div className="game-minimap" aria-label="Mini-carte de la ville"><span className="map-label">AURA CITY</span><i className="map-road map-road-one"/><i className="map-road map-road-two"/><i className="map-road map-road-three"/><b id="aura-map-player" /></div>
