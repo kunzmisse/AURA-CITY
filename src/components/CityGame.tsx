@@ -810,9 +810,11 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         const realBuildingLots = ['2,2', '-3,3', '2,-3', '-3,-2', '3,-2'];
         if (realBuildingLots.includes(`${x},${z}`)) continue;
         const side = x < 0 ? -1 : 1;
-        const width = 4 + Math.random() * 5;
-        const depth = 4 + Math.random() * 5;
-        const height = 5 + Math.random() * 24;
+        // Des lots dimensionnés pour les proportions réelles des modèles GLB :
+        // les anciens lots de 4 à 9 unités forçaient une réduction excessive des bâtiments.
+        const width = 10 + Math.random() * 3;
+        const depth = 10 + Math.random() * 3;
+        const height = 14 + Math.random() * 22;
         const bx = x * 15 + side * 4;
         const bz = z * 15;
         const styleSeed = Math.abs(x * 13 + z * 7);
