@@ -1349,12 +1349,12 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       if (audio) { audio.pause(); audio.srcObject = null; audio.remove(); voiceAudio.delete(sessionId); }
     };
 
+    let currentOutfitStyle = typeof appearance?.outfitStyle === 'string' ? appearance.outfitStyle : 'streetwear';
+    try {
+      const savedOutfit = window.localStorage.getItem('aura-outfit-style');
+      if (savedOutfit && ['streetwear', 'casual', 'elegant'].includes(savedOutfit)) currentOutfitStyle = savedOutfit;
+    } catch { /* Le choix reste valable pendant cette session. */ }
     const createAuraCharacter = async (data: Record<string, unknown>) => {
-      let currentOutfitStyle = typeof appearance?.outfitStyle === 'string' ? appearance.outfitStyle : 'streetwear';
-      try {
-        const savedOutfit = window.localStorage.getItem('aura-outfit-style');
-        if (savedOutfit && ['streetwear', 'casual', 'elegant'].includes(savedOutfit)) currentOutfitStyle = savedOutfit;
-      } catch { /* Le choix reste valable pendant cette session. */ }
 
       const gender = data.gender === 'female' ? 'female' : 'male';
       const female = gender === 'female';
