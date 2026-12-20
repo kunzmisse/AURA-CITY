@@ -1619,10 +1619,11 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       if (key === 'e') {
         e.preventDefault();
         const current = driving ? vehicle.position : player.position;
-        const nearVehicle = current.distanceTo(vehicle.position) < 18;
-        const nearService = serviceEntrances.some(entry => current.distanceTo(new THREE.Vector3(entry.x, 0, entry.z)) < 9);
-        // Le véhicule est prioritaire : au spawn, la place centrale est aussi un point de service.
-        if (driving || nearVehicle) toggleVehicle();
+        const nearVehicle = !driving && current.distanceTo(vehicle.position) < 18;
+        const nearService = !driving && serviceEntrances.some(entry => current.distanceTo(new THREE.Vector3(entry.x, 0, entry.z)) < 9);
+        if (driving) toggleVehicle();
+        else if (nearVehicle && nearService) interactionPanel?.classList.add('is-open');
+        else if (nearVehicle) toggleVehicle();
         else if (nearService) toggleTownHall();
       }
       if (key === 'f') refuelVehicle();
@@ -1729,6 +1730,16 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     ];
 
     const vehicleButton = document.getElementById('aura-vehicle-toggle');
+    const interactionPanel = document.getElementById('aura-interaction-choice');
+    const interactionVehicleButton = document.getElementById('aura-choice-vehicle');
+    const interactionServiceButton = document.getElementById('aura-choice-service');
+    const interactionCloseButton = document.getElementById('aura-choice-close');
+    const closeInteractionChoice = () => interactionPanel?.classList.remove('is-open');
+    const chooseVehicle = () => { closeInteractionChoice(); toggleVehicle(); };
+    const chooseService = () => { closeInteractionChoice(); toggleTownHall(); };
+    interactionVehicleButton?.addEventListener('click', chooseVehicle);
+    interactionServiceButton?.addEventListener('click', chooseService);
+    interactionCloseButton?.addEventListener('click', closeInteractionChoice);
     const toggleVehicle = () => {
       if (driving) {
         driving = false;
@@ -2236,6 +2247,9 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       cleanTouch.forEach(fn => fn?.());
       jumpButton?.removeEventListener('pointerdown', jumpTouch);
       vehicleButton?.removeEventListener('click', toggleVehicle);
+      interactionVehicleButton?.removeEventListener('click', chooseVehicle);
+      interactionServiceButton?.removeEventListener('click', chooseService);
+      interactionCloseButton?.removeEventListener('click', closeInteractionChoice);
       townHallButton?.removeEventListener('click', toggleTownHall);
       missionStart?.removeEventListener('click', startMission);
       missionComplete?.removeEventListener('click', completeMission);
@@ -2332,9 +2346,16 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       </div>
     </div>}
     <div id="aura-chat-panel" className="aura-chat-panel"><div className="aura-chat-head"><b>CHAT · AURA CITY</b><button type="button" className="aura-chat-collapse" aria-label="Réduire le chat" onClick={() => document.getElementById("aura-chat-panel")?.classList.toggle("is-open")}>−</button><span>PROXIMITÉ VILLE</span></div><div id="aura-chat-log" className="aura-chat-log"><div className="aura-chat-line system"><b>AURA CITY</b><span>Bienvenue dans la ville. Respecte les règles RP.</span></div></div><div className="aura-chat-compose"><input id="aura-chat-input" maxLength={180} placeholder="Écrire un message..." aria-label="Message de chat"/><button id="aura-chat-send" type="button">ENVOYER</button></div></div><div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD · MAJ courir · ESPACE sauter · B viser (clic droit maintenu) · E entrer/sortir · F faire le plein · G mairie · Glisse pour tourner la caméra</span><small>{username} · {networkStatus}</small></div>
+    <div id="aura-interaction-choice" className="aura-interaction-choice" role="dialog" aria-modal="true" aria-label="Choisir une interaction" style={{position:"absolute",zIndex:30,left:"50%",top:"50%",transform:"translate(-50%,-50%)",width:"min(340px, calc(100% - 32px))",padding:20,borderRadius:18,border:"1px solid #6ecbff",background:"#0b1b2bed",color:"#fff",boxShadow:"0 16px 50px #000b",display:"none",textAlign:"center"}}>
+      <b style={{display:"block",fontSize:16,letterSpacing:1,marginBottom:8}}>QUE SOUHAITES-TU FAIRE ?</b>
+      <p style={{fontSize:13,color:"#c4d8e8",margin:"0 0 14px"}}>Plusieurs interactions sont possibles ici. Choisis toi-même.</p>
+      <button id="aura-choice-vehicle" type="button" style={{width:"100%",padding:14,marginBottom:9,border:0,borderRadius:12,background:"#087bff",color:"#fff",fontWeight:900}}>🚗 ENTRER DANS LA VOITURE</button>
+      <button id="aura-choice-service" type="button" style={{width:"100%",padding:14,marginBottom:9,border:"1px solid #6ecbff",borderRadius:12,background:"#17344b",color:"#fff",fontWeight:900}}>🏛️ OUVRIR LES SERVICES</button>
+      <button id="aura-choice-close" type="button" style={{padding:"9px 18px",border:0,borderRadius:10,background:"#263746",color:"#fff"}}>ANNULER</button>
+    </div>
     <div className="touch-pad">
       <div id="aura-joystick" className="aura-joystick" aria-label="Joystick de déplacement"><span className="joystick-cross horizontal"/><span className="joystick-cross vertical"/><b id="aura-joystick-knob"/></div>
-      <div className="touch-actions"><button id="move-sprint" aria-label="Courir">🏃</button><button id="move-jump" aria-label="Sauter">⬆</button><button id="aura-aim" aria-label="Viser">VISER</button><button id="aura-fire" aria-label="Tirer">TIRER</button><button id="aura-vehicle-toggle" aria-label="Entrer ou sortir du véhicule">🚗 Entrer</button><button id="aura-refuel-toggle" aria-label="Faire le plein">⛽ Essence</button><button id="aura-townhall-toggle" aria-label="Accéder à la mairie">🏛️ Mairie</button><button id="aura-tilt-toggle" aria-label="Activer le contrôle par inclinaison">📱 Incliner</button></div>
+      <div className="touch-actions"><button id="move-sprint" aria-label="Courir">🏃</button><button id="move-jump" aria-label="Sauter">⬆</button><button id="aura-aim" aria-label="Viser">VISER</button><button id="aura-fire" aria-label="Tirer">TIRER</button><button id="aura-vehicle-toggle" aria-label="Entrer ou sortir du véhicule" style={{minWidth:116,minHeight:52,padding:"10px 14px",border:"2px solid #8bdcff",borderRadius:14,background:"#087bff",color:"#fff",fontSize:14,fontWeight:900,boxShadow:"0 4px 16px #0009",touchAction:"manipulation"}}>🚗 ENTRER</button><button id="aura-refuel-toggle" aria-label="Faire le plein">⛽ Essence</button><button id="aura-townhall-toggle" aria-label="Accéder à la mairie">🏛️ Mairie</button><button id="aura-tilt-toggle" aria-label="Activer le contrôle par inclinaison">📱 Incliner</button></div>
     </div>
     <div ref={mountRef} className="three-host" />
   </div>;
