@@ -224,7 +224,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
       // Ligne axiale jaune continue par segments, bien visible sur chaque pont.
       for (let dz = -17; dz <= 17; dz += 6) {
-        const bridgeMark = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.035, 3.2), centerPaint);
+        const bridgeMark = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.035, 3.2), avenueCenterMat);
         bridgeMark.position.set(bridgeX, 1.095, 112 + dz);
         scene.add(bridgeMark);
       }
