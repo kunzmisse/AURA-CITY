@@ -619,7 +619,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     for (let i = 0; i < mountainPositions.count; i++) {
       const px = mountainPositions.getX(i);
       const pz = mountainPositions.getY(i);
-      mountainPositions.setZ(i, mountainGroundHeight(px, 225 + pz));
+      mountainPositions.setZ(i, mountainGroundHeight(px, 225 - pz));
     }
     mountainGeometry.computeVertexNormals();
     const mountainMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, metalness: 0 });
