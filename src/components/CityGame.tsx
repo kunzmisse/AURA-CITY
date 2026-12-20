@@ -820,6 +820,74 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       49, -30, 15
     );
 
+
+    // Nouveau quartier de vie : maison témoin meublée et boutique AURA STYLE.
+    const homeCenter = new THREE.Vector3(86, 0, 88);
+    const shopCenter = new THREE.Vector3(62, 0, 88);
+    const roomWall = new THREE.MeshStandardMaterial({ color: 0xd8d1c5, roughness: 0.9 });
+    const roomWood = new THREE.MeshStandardMaterial({ color: 0x805a3d, roughness: 0.85 });
+    const roomFloor = new THREE.MeshStandardMaterial({ color: 0xb9a98e, roughness: 0.98 });
+    const roomAccent = new THREE.MeshStandardMaterial({ color: 0x405a68, roughness: 0.78 });
+    const roomGlass = new THREE.MeshStandardMaterial({ color: 0x8db8c6, transparent: true, opacity: 0.5, roughness: 0.2 });
+    const roomRoof = new THREE.MeshStandardMaterial({ color: 0x33424b, transparent: true, opacity: 0.18, side: THREE.DoubleSide });
+    const roomBox = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; scene.add(m); return m;
+    };
+    // Maison ouverte sur le dessus pour laisser voir son aménagement en caméra troisième personne.
+    roomBox(12, .22, 12, roomFloor, 86, .11, 88);
+    roomBox(12, 3, .25, roomWall, 86, 1.5, 82);
+    roomBox(.25, 3, 12, roomWall, 80, 1.5, 88);
+    roomBox(.25, 3, 12, roomWall, 92, 1.5, 88);
+    roomBox(4, 3, .25, roomWall, 82, 1.5, 94);
+    roomBox(4, 3, .25, roomWall, 90, 1.5, 94);
+    roomBox(12, .16, 12, roomRoof, 86, 3.2, 88);
+    roomBox(2.4, 1.7, .1, roomGlass, 83, 1.9, 82.2);
+    roomBox(2.4, 1.7, .1, roomGlass, 89, 1.9, 82.2);
+    // Lit double, matelas, couette et oreillers.
+    roomBox(2.6, .35, 3.3, roomWood, 82.8, .34, 85.3);
+    roomBox(2.45, .28, 3.15, new THREE.MeshStandardMaterial({color:0xe9e4dc}), 82.8, .62, 85.3);
+    roomBox(2.4, .14, 1.35, new THREE.MeshStandardMaterial({color:0x56728e}), 82.8, .82, 86.1);
+    roomBox(.85, .15, .55, new THREE.MeshStandardMaterial({color:0xf4eee4}), 82.15, .85, 84.1);
+    roomBox(.85, .15, .55, new THREE.MeshStandardMaterial({color:0xf4eee4}), 83.45, .85, 84.1);
+    // Penderie à portes et poignées.
+    roomBox(2, 2.5, .82, roomWood, 90.3, 1.25, 84.25);
+    roomBox(.92, 2.25, .06, new THREE.MeshStandardMaterial({color:0xb78d68}), 89.8, 1.3, 83.8);
+    roomBox(.92, 2.25, .06, new THREE.MeshStandardMaterial({color:0xb78d68}), 90.85, 1.3, 83.8);
+    roomBox(.06, .18, .1, civicDark, 90.15, 1.3, 83.72);
+    roomBox(.06, .18, .1, civicDark, 90.55, 1.3, 83.72);
+    // Salon meublé.
+    roomBox(2.9, .65, 1, new THREE.MeshStandardMaterial({color:0x536d78}), 86.5, .48, 91.2);
+    roomBox(2.9, 1, .28, new THREE.MeshStandardMaterial({color:0x536d78}), 86.5, .85, 91.62);
+    roomBox(2, .16, 1.15, roomWood, 86.5, .48, 89.3);
+    roomBox(3.4, .035, 2.3, new THREE.MeshStandardMaterial({color:0x8e7862}), 86.5, .025, 90.4);
+    const roomLamp = new THREE.PointLight(0xffd49a, 1.25, 9); roomLamp.position.set(85.3, 2.65, 89); scene.add(roomLamp);
+    // Boutique avec comptoir, vitrines et portants colorés.
+    roomBox(12, .22, 12, roomFloor, 62, .11, 88);
+    roomBox(12, 3, .25, roomWall, 62, 1.5, 82);
+    roomBox(.25, 3, 12, roomWall, 56, 1.5, 88);
+    roomBox(.25, 3, 12, roomWall, 68, 1.5, 88);
+    roomBox(4, 3, .25, roomWall, 58, 1.5, 94);
+    roomBox(4, 3, .25, roomWall, 66, 1.5, 94);
+    roomBox(12, .16, 12, roomRoof, 62, 3.2, 88);
+    roomBox(2.1, 1.8, .1, roomGlass, 59, 1.8, 82.2);
+    roomBox(2.1, 1.8, .1, roomGlass, 65, 1.8, 82.2);
+    roomBox(4.8, 1, .95, roomWood, 62, .55, 83.6);
+    roomBox(5.2, .12, 1.05, roomAccent, 62, 1.1, 83.6);
+    for (let rack = 0; rack < 3; rack++) {
+      const rx = 58.8 + rack * 3.1;
+      roomBox(2.25, .12, .12, roomAccent, rx, 2, 88);
+      roomBox(.12, 1.9, .12, roomAccent, rx - 1, 1.05, 88);
+      roomBox(.12, 1.9, .12, roomAccent, rx + 1, 1.05, 88);
+      const colors = [0x4e7892, 0xa85e4e, 0xc3a36a, 0x526d59];
+      for (let h = 0; h < 4; h++) roomBox(.34, .86, .12, new THREE.MeshStandardMaterial({color:colors[(h+rack)%colors.length]}), rx - .72 + h*.48, 1.42, 88);
+    }
+    const shopBanner = document.createElement('canvas'); shopBanner.width = 512; shopBanner.height = 128;
+    const shopBannerCtx = shopBanner.getContext('2d');
+    if (shopBannerCtx) { shopBannerCtx.fillStyle='#10283b'; shopBannerCtx.fillRect(0,0,512,128); shopBannerCtx.strokeStyle='#7bd5ff'; shopBannerCtx.lineWidth=7; shopBannerCtx.strokeRect(5,5,502,118); shopBannerCtx.fillStyle='#fff'; shopBannerCtx.font='bold 52px Arial'; shopBannerCtx.textAlign='center'; shopBannerCtx.fillText('AURA STYLE',256,82); }
+    const shopBannerTexture = new THREE.CanvasTexture(shopBanner); shopBannerTexture.colorSpace = THREE.SRGBColorSpace;
+    const shopBannerMesh = new THREE.Mesh(new THREE.PlaneGeometry(5.2,1.3),new THREE.MeshBasicMaterial({map:shopBannerTexture}));
+    shopBannerMesh.position.set(62,3,94.15); scene.add(shopBannerMesh);
     // Réseau de rues secondaires : relie les îlots d'immeubles au lieu d'un seul carrefour.
     const neighborhoodRoadMat = makeRoadMaterial(1, 18);
     neighborhoodRoadMat.color.set(0xd5d9dc);
