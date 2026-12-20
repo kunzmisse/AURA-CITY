@@ -1278,6 +1278,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const openClothingPanel = (kind: 'home' | 'shop') => {
       if (!clothingPanel) return;
       if (clothingPanelTitle) clothingPanelTitle.textContent = kind === 'home' ? 'PENDERIE · TENUES PERSONNELLES' : 'AURA STYLE · BOUTIQUE DE VÊTEMENTS';
+      clothingPanel.style.display = 'flex';
       clothingPanel.classList.add('is-open');
     };
     const changeOutfit = async (style: string) => {
@@ -1306,7 +1307,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         }
       }
     };
-    const closeClothingPanel = () => clothingPanel?.classList.remove('is-open');
+    const closeClothingPanel = () => { if (clothingPanel) { clothingPanel.classList.remove('is-open'); clothingPanel.style.display = 'none'; } };
     clothingPanel?.querySelectorAll<HTMLButtonElement>('[data-outfit]').forEach(button => {
       button.addEventListener('click', () => { void changeOutfit(button.dataset.outfit || 'streetwear'); });
     });
