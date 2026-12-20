@@ -27,8 +27,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     if (!host) return;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x78b9e8);
-    scene.fog = new THREE.Fog(0x9bc7df, 180, 1600);
+    scene.background = new THREE.Color(0x9ba9b2);
+    scene.fog = new THREE.Fog(0xc6c0b3, 340, 1900);
 
     const camera = new THREE.PerspectiveCamera(65, host.clientWidth / host.clientHeight, 0.1, 3000);
     camera.position.set(0, 5, 9);
@@ -37,14 +37,14 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(host.clientWidth, host.clientHeight);
     renderer.domElement.style.touchAction = 'none';
-    renderer.domElement.style.background = '#78b9e8';
+    renderer.domElement.style.background = '#9ba9b2';
     renderer.domElement.style.cursor = 'grab';
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
-    renderer.setClearColor(0x78b9e8, 1);
+    renderer.setClearColor(0x9ba9b2, 1);
     host.appendChild(renderer.domElement);
 
     // Pipeline de rendu inspiré du moteur de référence : lumière diffuse,
@@ -60,10 +60,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
 
-    const skyNight = new THREE.Color(0x78b9e8);
-    const skyDay = new THREE.Color(0x78b9e8);
-    const fogNight = new THREE.Color(0x9bc7df);
-    const fogDay = new THREE.Color(0x9bc7df);
+    const skyNight = new THREE.Color(0x9ba9b2);
+    const skyDay = new THREE.Color(0x9ba9b2);
+    const fogNight = new THREE.Color(0xc6c0b3);
+    const fogDay = new THREE.Color(0xc6c0b3);
     const hemi = new THREE.HemisphereLight(0xfff1dc, 0x5d594d, 1.4);
     scene.add(hemi);
     const sun = new THREE.DirectionalLight(0xffe3bd, 3.1);
@@ -73,7 +73,40 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const dayNightSky = new THREE.Color();
     const dayNightFog = new THREE.Color();
 
-    // Ciel neutre et lisible, sans dôme atmosphérique qui masque la scène.
+    // Dôme atmosphérique procédural : dégradé physique, brume d'horizon et nuages volumétriques.
+    const skyMaterial = new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false,
+      vertexShader: `varying vec3 vSkyDirection; void main(){ vSkyDirection=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+      fragmentShader: `
+        varying vec3 vSkyDirection;
+        float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+        float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y); }
+        float fbm(vec2 p){ float v=0.0,a=0.55; for(int i=0;i<5;i++){v+=noise(p)*a;p*=2.03;a*=0.5;} return v; }
+        void main(){
+          vec3 d=normalize(vSkyDirection);
+          float horizon=clamp(1.0-abs(d.y),0.0,1.0);
+          vec3 zenith=vec3(0.20,0.36,0.52);
+          vec3 midSky=vec3(0.48,0.61,0.69);
+          vec3 horizonSky=vec3(0.78,0.70,0.58);
+          vec3 col=mix(zenith,midSky,smoothstep(0.05,0.62,1.0-d.y));
+          col=mix(col,horizonSky,pow(horizon,5.0)*0.82);
+          vec2 cloudUV=d.xz/(max(0.16,d.y+0.34))*1.65;
+          float clouds=fbm(cloudUV*1.35+vec2(0.0,0.17));
+          clouds=smoothstep(0.54,0.76,clouds)*smoothstep(-0.08,0.24,d.y);
+          float shade=fbm(cloudUV*2.7+4.0);
+          vec3 cloudCol=mix(vec3(0.53,0.57,0.59),vec3(0.96,0.91,0.82),shade);
+          col=mix(col,cloudCol,clouds*0.78);
+          vec3 sunDir=normalize(vec3(-0.62,0.42,-0.66));
+          float sunGlow=pow(max(dot(d,sunDir),0.0),48.0);
+          float halo=pow(max(dot(d,sunDir),0.0),5.0);
+          col+=vec3(1.0,0.72,0.42)*sunGlow*1.2+vec3(0.95,0.62,0.36)*halo*0.12;
+          gl_FragColor=vec4(col,1.0);
+        }`
+    });
+    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(1800, 48, 32), skyMaterial);
+    skyDome.frustumCulled = false;
+    skyDome.renderOrder = -1000;
+    scene.add(skyDome);
 
     // Bibliothèque de props 3D réalistes CC0 avec textures intégrées (GLB).
     const realisticPropLoader = new GLTFLoader();
@@ -566,17 +599,23 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     // Mairie : bâtiment municipal français réaliste en pierre, avec clocher et toiture ardoise.
     loadCityBuilding('https://cdn.mint.gg/owned-artifacts/ea181258a875e15d06a0f78d634c76ad1a37a23938096c94fa1a76762c7a7dee', -29, 32, 14, 14, 10, 0);
 
-    // Relief montagneux au loin : chaîne rocheuse en maillage 3D avec crêtes irrégulières.
-    const mountainGeometry = new THREE.PlaneGeometry(150, 300, 64, 96);
+    // Relief montagneux accessible : le même profil sert au maillage et au sol du personnage.
+    const mountainGroundHeight = (x: number, z: number) => {
+      if (Math.abs(x) < 34 && Math.abs(z - 235) < 31) return 48;
+      const main = 48 * Math.exp(-Math.pow((z - 235) / 78, 2)) * Math.exp(-Math.pow(x / 82, 2));
+      const westPeak = 16 * Math.exp(-Math.pow((z - 205) / 46, 2)) * Math.exp(-Math.pow((x + 62) / 30, 2));
+      const eastPeak = 19 * Math.exp(-Math.pow((z - 250) / 52, 2)) * Math.exp(-Math.pow((x - 61) / 29, 2));
+      return Math.max(0, main + westPeak + eastPeak);
+    };
+    const mountainGeometry = new THREE.PlaneGeometry(180, 280, 100, 140);
     const mountainPositions = mountainGeometry.attributes.position as THREE.BufferAttribute;
     const mountainColors: number[] = [];
     for (let i = 0; i < mountainPositions.count; i++) {
       const px = mountainPositions.getX(i);
       const pz = mountainPositions.getY(i);
-      const ridge = Math.max(0, 1 - Math.abs(px) / 75);
-      const peaks = 0.55 + 0.45 * Math.sin(pz * 0.055) * Math.cos(pz * 0.021 + px * 0.035);
-      const rough = Math.sin(px * 0.19 + pz * 0.13) * 2.4 + Math.cos(px * 0.11 - pz * 0.17) * 1.8;
-      const height = 5 + ridge * (24 + peaks * 18) + rough * ridge;
+      const worldZ = 225 + pz;
+      const rough = (Math.sin(px * 0.19 + pz * 0.13) * 1.15 + Math.cos(px * 0.11 - pz * 0.17) * 0.85) * Math.min(1, mountainGroundHeight(px, worldZ) / 12);
+      const height = mountainGroundHeight(px, worldZ) + rough;
       mountainPositions.setZ(i, height);
       const shade = THREE.MathUtils.clamp(0.42 + height / 150 + rough / 60, 0.25, 0.82);
       mountainColors.push(shade * 0.78, shade * 0.82, shade * 0.84);
@@ -586,9 +625,26 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const mountainMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 1, metalness: 0 });
     const mountains = new THREE.Mesh(mountainGeometry, mountainMat);
     mountains.rotation.x = -Math.PI / 2;
-    mountains.position.set(0, 0, 178);
+    mountains.position.set(0, 0, 225);
     mountains.receiveShadow = true;
     scene.add(mountains);
+
+    // Sentier pédestre en lacets, posé sur le relief et relié aux rues de la ville.
+    const trailPoints: THREE.Vector3[] = [];
+    for (let i = 0; i <= 48; i++) {
+      const t = i / 48;
+      const z = 112 + t * 123;
+      const x = 63 - 17 * Math.sin(t * Math.PI * 1.55);
+      trailPoints.push(new THREE.Vector3(x, mountainGroundHeight(x, z) + 0.28, z));
+    }
+    const mountainTrail = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(trailPoints), 180, 2.5, 8, false), new THREE.MeshStandardMaterial({ color: 0x9a8b72, roughness: 1 }));
+    mountainTrail.receiveShadow = true; scene.add(mountainTrail);
+    const trailEdgeMat = new THREE.MeshStandardMaterial({ color: 0x5c5548, roughness: 1 });
+    for (let i = 5; i < trailPoints.length; i += 8) {
+      const p = trailPoints[i];
+      const marker = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 1.1, 7), trailEdgeMat);
+      marker.position.set(p.x + 3.1, p.y + 0.45, p.z); scene.add(marker);
+    }
 
     // Grande roue de bord de mer, structure métallique et nacelles.
     const wheelFrameMat = new THREE.MeshStandardMaterial({ color: 0x58666b, metalness: 0.72, roughness: 0.32 });
@@ -691,8 +747,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     }
 
     // Ambiance de fin d'après-midi : lumière chaude, ciel clair et reflets marins.
-    scene.background.set(0xd9c8a9);
-    scene.fog = new THREE.Fog(0xd9c8a9, 260, 1900);
+    scene.fog = new THREE.Fog(0xc6c0b3, 340, 1900);
     hemi.color.set(0xffe6c8);
     sun.color.set(0xffd5a1);
     sun.position.set(-95, 70, -120);
@@ -939,17 +994,17 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     // Base militaire fictive au sommet : bâtiments de caserne, hangar et tour de contrôle.
     const basePadMat = new THREE.MeshStandardMaterial({ color: 0x777d75, roughness: 0.95 });
     const basePad = new THREE.Mesh(new THREE.BoxGeometry(72, 1.1, 62), basePadMat);
-    basePad.position.set(0, 48, 178); basePad.receiveShadow = true; scene.add(basePad);
-    loadCityLandmark(architectureUrls[1], -20, 190, 15, 0, 48);
-    loadCityLandmark(architectureUrls[2], 0, 190, 17, 0, 48);
-    loadCityLandmark(architectureUrls[0], 21, 190, 14, 0, 48);
+    basePad.position.set(0, 48, 235); basePad.receiveShadow = true; scene.add(basePad);
+    loadCityLandmark(architectureUrls[1], -20, 247, 15, 0, 48);
+    loadCityLandmark(architectureUrls[2], 0, 247, 17, 0, 48);
+    loadCityLandmark(architectureUrls[0], 21, 247, 14, 0, 48);
     const baseHangarMat = new THREE.MeshStandardMaterial({ color: 0x68716d, metalness: 0.35, roughness: 0.72 });
     const hangar = new THREE.Mesh(new THREE.BoxGeometry(20, 9, 15), baseHangarMat);
-    hangar.position.set(0, 53, 157); hangar.castShadow = true; hangar.receiveShadow = true; scene.add(hangar);
+    hangar.position.set(0, 53, 202); hangar.castShadow = true; hangar.receiveShadow = true; scene.add(hangar);
     const hangarRoof = new THREE.Mesh(new THREE.BoxGeometry(21, 0.65, 16), bridgeRailMat);
-    hangarRoof.position.set(0, 57.7, 157); scene.add(hangarRoof);
+    hangarRoof.position.set(0, 57.7, 202); scene.add(hangarRoof);
     const baseAccessRoad = new THREE.Mesh(new THREE.PlaneGeometry(9, 58), makeRoadMaterial(1, 5));
-    baseAccessRoad.rotation.x = -Math.PI / 2; baseAccessRoad.position.set(0, 0.03, 125); scene.add(baseAccessRoad);
+    baseAccessRoad.rotation.x = -Math.PI / 2; baseAccessRoad.position.set(0, 0.03, 140); scene.add(baseAccessRoad);
 
 
     // Nouveau quartier de vie : maison témoin meublée et boutique AURA STYLE.
@@ -2444,7 +2499,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
       // Affichage permanent en journée : évite le ciel et la ville presque noirs.
       const daylight = 1;
-      scene.background = dayNightSky.lerpColors(skyNight, skyDay, daylight);
+      skyDome.position.copy(camera.position);
+      scene.background.copy(dayNightSky.lerpColors(skyNight, skyDay, daylight));
       if (scene.fog instanceof THREE.Fog) scene.fog.color.copy(dayNightFog.lerpColors(fogNight, fogDay, daylight));
       hemi.intensity = THREE.MathUtils.lerp(0.38, 1.65, daylight);
       sun.intensity = THREE.MathUtils.lerp(0.18, 3.4, daylight);
@@ -2523,7 +2579,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         const carBlocked = buildingColliders.some(box => nextCar.x > box.minX - 1.1 && nextCar.x < box.maxX + 1.1 && nextCar.z > box.minZ - 1.8 && nextCar.z < box.maxZ + 1.8);
         if (!carBlocked) vehicle.position.copy(nextCar); else vehicleSpeed = 0;
         vehicle.position.x = THREE.MathUtils.clamp(vehicle.position.x, -200, 200);
-        vehicle.position.z = THREE.MathUtils.clamp(vehicle.position.z, -200, 200);
+        vehicle.position.z = THREE.MathUtils.clamp(vehicle.position.z, -200, 210);
         player.position.copy(vehicle.position);
         player.rotation.y = vehicle.rotation.y;
       } else if (direction.lengthSq() > 0) {
@@ -2539,13 +2595,14 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
       verticalVelocity -= 18 * delta;
       player.position.y += verticalVelocity * delta;
-      if (player.position.y <= 0) {
-        player.position.y = 0;
+      const groundHeight = mountainGroundHeight(player.position.x, player.position.z);
+      if (player.position.y <= groundHeight) {
+        player.position.y = groundHeight;
         verticalVelocity = 0;
         grounded = true;
       }
       player.position.x = THREE.MathUtils.clamp(player.position.x, -200, 200);
-      player.position.z = THREE.MathUtils.clamp(player.position.z, -200, 200);
+      player.position.z = THREE.MathUtils.clamp(player.position.z, -200, 360);
       if (speedometer) speedometer.textContent = driving ? `${Math.round(Math.abs(vehicleSpeed) * 3.6)} KM/H` : 'À PIED';
       if (mapMarker) {
         const mapX = 50 + player.position.x * 0.22;
