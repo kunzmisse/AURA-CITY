@@ -614,11 +614,19 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       const px = mountainPositions.getX(i);
       const pz = mountainPositions.getY(i);
       const worldZ = 225 + pz;
-      const rough = (Math.sin(px * 0.19 + pz * 0.13) * 1.15 + Math.cos(px * 0.11 - pz * 0.17) * 0.85) * Math.min(1, mountainGroundHeight(px, worldZ) / 12);
-      const height = mountainGroundHeight(px, worldZ) + rough;
+      const height = mountainGroundHeight(px, worldZ);
       mountainPositions.setZ(i, height);
-      const shade = THREE.MathUtils.clamp(0.42 + height / 150 + rough / 60, 0.25, 0.82);
-      mountainColors.push(shade * 0.78, shade * 0.82, shade * 0.84);
+      const variation = (Math.sin(px * 0.19 + pz * 0.13) + Math.cos(px * 0.11 - pz * 0.17)) * 0.035;
+      const rock = new THREE.Color(0x77766f);
+      const alpineGrass = new THREE.Color(0x68745f);
+      const summitStone = new THREE.Color(0xa6a39a);
+      const tint = height < 13 ? alpineGrass : rock;
+      if (height > 37) tint.lerp(summitStone, THREE.MathUtils.clamp((height - 37) / 16, 0, 0.72));
+      mountainColors.push(
+        THREE.MathUtils.clamp(tint.r + variation, 0, 1),
+        THREE.MathUtils.clamp(tint.g + variation, 0, 1),
+        THREE.MathUtils.clamp(tint.b + variation, 0, 1)
+      );
     }
     mountainGeometry.setAttribute('color', new THREE.Float32BufferAttribute(mountainColors, 3));
     mountainGeometry.computeVertexNormals();
