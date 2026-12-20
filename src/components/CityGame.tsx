@@ -1273,7 +1273,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       player.position.copy(interiorReturn);
       interiorReturn = null;
       interiorMode = null;
-      clothingPanel?.classList.remove('is-open');
+      if (clothingPanel) { clothingPanel.classList.remove('is-open'); clothingPanel.style.display = 'none'; }
     };
     const openClothingPanel = (kind: 'home' | 'shop') => {
       if (!clothingPanel) return;
