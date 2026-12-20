@@ -41,7 +41,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.0;
     renderer.setClearColor(0x9bb7cc, 1);
     host.appendChild(renderer.domElement);
 
@@ -51,9 +51,9 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     composer.addPass(new RenderPass(scene, camera));
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(host.clientWidth, host.clientHeight),
-      0.62,
-      0.48,
-      0.82
+      0.18,
+      0.32,
+      0.9
     );
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
@@ -73,73 +73,39 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
 
     // Ciel neutre et lisible, sans dôme atmosphérique qui masque la scène.
 
-    // Texture procédurale discrète du sol : grain minéral pour éviter l'aspect plastique.
-    const groundCanvas = document.createElement('canvas');
-    groundCanvas.width = 256;
-    groundCanvas.height = 256;
-    const groundContext = groundCanvas.getContext('2d');
-    if (groundContext) {
-      groundContext.fillStyle = '#777d7c';
-      groundContext.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 5200; i += 1) {
-        const shade = 88 + Math.floor(Math.random() * 78);
-        groundContext.fillStyle = `rgba(${shade},${shade},${shade},0.16)`;
-        const size = Math.random() * 2.1 + 0.35;
-        groundContext.fillRect(Math.random() * 256, Math.random() * 256, size, size);
-      }
-    }
-    const groundTexture = new THREE.CanvasTexture(groundCanvas);
-    groundTexture.wrapS = THREE.RepeatWrapping;
-    groundTexture.wrapT = THREE.RepeatWrapping;
-    groundTexture.repeat.set(18, 18);
-    groundTexture.colorSpace = THREE.SRGBColorSpace;
+    // Textures photographiques PBR Poly Haven (CC0) : matériaux scannés, pas de motifs dessinés.
+    const textureLoader = new THREE.TextureLoader();
+    const asphaltDiffuse = textureLoader.load(
+      'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_02/asphalt_02_diff_1k.jpg',
+      undefined,
+      undefined,
+      error => console.warn('AURA CITY : texture asphalte indisponible', error)
+    );
+    asphaltDiffuse.wrapS = THREE.RepeatWrapping;
+    asphaltDiffuse.wrapT = THREE.RepeatWrapping;
+    asphaltDiffuse.colorSpace = THREE.SRGBColorSpace;
+    asphaltDiffuse.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
+    const groundTexture = asphaltDiffuse.clone();
+    groundTexture.repeat.set(28, 28);
+    groundTexture.needsUpdate = true;
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(220, 220),
-      new THREE.MeshStandardMaterial({ color: 0x89918f, map: groundTexture, roughness: 1 })
+      new THREE.MeshStandardMaterial({ color: 0xb9b9b9, map: groundTexture, roughness: 1, metalness: 0 })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     scene.add(ground);
 
-    // Asphalte procédural : grain fin, variations de teinte et léger relief.
-    const asphaltCanvas = document.createElement('canvas');
-    asphaltCanvas.width = 512;
-    asphaltCanvas.height = 512;
-    const asphaltContext = asphaltCanvas.getContext('2d');
-    if (asphaltContext) {
-      asphaltContext.fillStyle = '#555b60';
-      asphaltContext.fillRect(0, 0, 512, 512);
-      for (let i = 0; i < 18000; i += 1) {
-        const shade = 48 + Math.floor(Math.random() * 65);
-        const alpha = 0.12 + Math.random() * 0.2;
-        asphaltContext.fillStyle = `rgba(${shade},${shade},${shade},${alpha})`;
-        const size = 0.4 + Math.random() * 2.2;
-        asphaltContext.fillRect(Math.random() * 512, Math.random() * 512, size, size);
-      }
-      // Quelques traces d'usure très discrètes, sans motif répétitif trop visible.
-      for (let i = 0; i < 38; i += 1) {
-        asphaltContext.strokeStyle = 'rgba(25,29,32,0.12)';
-        asphaltContext.lineWidth = 1 + Math.random() * 2;
-        asphaltContext.beginPath();
-        const x = Math.random() * 512;
-        const y = Math.random() * 512;
-        asphaltContext.moveTo(x, y);
-        asphaltContext.lineTo(x + (Math.random() - 0.5) * 55, y + Math.random() * 28);
-        asphaltContext.stroke();
-      }
-    }
-    const asphaltTexture = new THREE.CanvasTexture(asphaltCanvas);
-    asphaltTexture.wrapS = THREE.RepeatWrapping;
-    asphaltTexture.wrapT = THREE.RepeatWrapping;
-    asphaltTexture.colorSpace = THREE.SRGBColorSpace;
-    asphaltTexture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
+    // Même matériau photographique scanné pour l'asphalte, avec répétition à l'échelle de la chaussée.
     const makeRoadMaterial = (repeatX: number, repeatY: number) => {
-      const texture = asphaltTexture.clone();
+      const texture = asphaltDiffuse.clone();
       texture.repeat.set(repeatX, repeatY);
       texture.needsUpdate = true;
       return new THREE.MeshStandardMaterial({
-        color: 0xffffff, map: texture, bumpMap: texture, bumpScale: 0.045,
-        roughness: 0.94, metalness: 0.015
+        color: 0xffffff,
+        map: texture,
+        roughness: 0.96,
+        metalness: 0
       });
     };
     const roadMat = makeRoadMaterial(1.5, 18);
@@ -155,8 +121,11 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     scene.add(crossRoad);
 
     // Trottoirs surélevés qui bordent les deux grands axes.
-    const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0x526174, roughness: 0.92 });
-    const curbMat = new THREE.MeshStandardMaterial({ color: 0x9aa9b9, roughness: 0.86 });
+    const sidewalkTexture = asphaltDiffuse.clone();
+    sidewalkTexture.repeat.set(2, 24);
+    sidewalkTexture.needsUpdate = true;
+    const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0xc3c3c3, map: sidewalkTexture, roughness: 1 });
+    const curbMat = new THREE.MeshStandardMaterial({ color: 0x999999, map: sidewalkTexture, roughness: 1 });
     const addSidewalk = (width: number, length: number, x: number, z: number) => {
       const pavement = new THREE.Mesh(new THREE.BoxGeometry(width, 0.22, length), sidewalkMat);
       pavement.position.set(x, 0.11, z);
