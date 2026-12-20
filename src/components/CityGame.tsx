@@ -102,6 +102,13 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         scene.add(model);
       }).catch(error => console.warn('AURA CITY : modèle 3D CC0 indisponible', url, error));
     };
+    // Matériaux conservés pour les accessoires intérieurs et éléments de décor secondaires.
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x26374a, metalness: 0.72, roughness: 0.34 });
+    const treeTrunkMat = new THREE.MeshStandardMaterial({ color: 0x60452f, roughness: 1 });
+    const foliageMat = new THREE.MeshStandardMaterial({ color: 0x1d765b, roughness: 1 });
+    const benchMat = new THREE.MeshStandardMaterial({ color: 0x34485d, roughness: 0.78 });
+    const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x806044, roughness: 1 });
+
     const realisticCityProps = {
       ledStreetLight: 'https://cdn.mint.gg/owned-artifacts/703e16a74558afc89526d022c382d0874b5f8f32187a87169b01bb7d7943376d',
       parkBench: 'https://cdn.mint.gg/owned-artifacts/66e577eec77b4728d9ff2c4541b14851ace4871dcd577c421290a394c1372821',
