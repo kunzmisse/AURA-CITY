@@ -1617,9 +1617,13 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
       const key = e.key.toLowerCase();
       if (key === 'e') {
+        e.preventDefault();
         const current = driving ? vehicle.position : player.position;
+        const nearVehicle = current.distanceTo(vehicle.position) < 18;
         const nearService = serviceEntrances.some(entry => current.distanceTo(new THREE.Vector3(entry.x, 0, entry.z)) < 9);
-        if (nearService && !driving) toggleTownHall(); else toggleVehicle();
+        // Le véhicule est prioritaire : au spawn, la place centrale est aussi un point de service.
+        if (driving || nearVehicle) toggleVehicle();
+        else if (nearService) toggleTownHall();
       }
       if (key === 'f') refuelVehicle();
       if (key === 'g') toggleTownHall();
