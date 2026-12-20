@@ -28,9 +28,9 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x9eaaae);
-    scene.fog = new THREE.Fog(0x9aa3a3, 100, 520);
+    scene.fog = new THREE.Fog(0x9aa3a3, 140, 850);
 
-    const camera = new THREE.PerspectiveCamera(65, host.clientWidth / host.clientHeight, 0.1, 520);
+    const camera = new THREE.PerspectiveCamera(65, host.clientWidth / host.clientHeight, 0.1, 1000);
     camera.position.set(0, 5, 9);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -546,7 +546,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const mountainMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 1, metalness: 0 });
     const mountains = new THREE.Mesh(mountainGeometry, mountainMat);
     mountains.rotation.x = -Math.PI / 2;
-    mountains.position.set(0, 0, -178);
+    mountains.position.set(0, 0, 178);
     mountains.receiveShadow = true;
     scene.add(mountains);
 
@@ -791,17 +791,17 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     // Base militaire fictive au sommet : bâtiments de caserne, hangar et tour de contrôle.
     const basePadMat = new THREE.MeshStandardMaterial({ color: 0x777d75, roughness: 0.95 });
     const basePad = new THREE.Mesh(new THREE.BoxGeometry(72, 1.1, 62), basePadMat);
-    basePad.position.set(0, 48, -178); basePad.receiveShadow = true; scene.add(basePad);
-    loadCityLandmark(architectureUrls[1], -20, -190, 15, 0, 48);
-    loadCityLandmark(architectureUrls[2], 0, -190, 17, 0, 48);
-    loadCityLandmark(architectureUrls[0], 21, -190, 14, 0, 48);
+    basePad.position.set(0, 48, 178); basePad.receiveShadow = true; scene.add(basePad);
+    loadCityLandmark(architectureUrls[1], -20, 190, 15, 0, 48);
+    loadCityLandmark(architectureUrls[2], 0, 190, 17, 0, 48);
+    loadCityLandmark(architectureUrls[0], 21, 190, 14, 0, 48);
     const baseHangarMat = new THREE.MeshStandardMaterial({ color: 0x68716d, metalness: 0.35, roughness: 0.72 });
     const hangar = new THREE.Mesh(new THREE.BoxGeometry(20, 9, 15), baseHangarMat);
-    hangar.position.set(0, 53, -157); hangar.castShadow = true; hangar.receiveShadow = true; scene.add(hangar);
+    hangar.position.set(0, 53, 157); hangar.castShadow = true; hangar.receiveShadow = true; scene.add(hangar);
     const hangarRoof = new THREE.Mesh(new THREE.BoxGeometry(21, 0.65, 16), bridgeRailMat);
-    hangarRoof.position.set(0, 57.7, -157); scene.add(hangarRoof);
+    hangarRoof.position.set(0, 57.7, 157); scene.add(hangarRoof);
     const baseAccessRoad = new THREE.Mesh(new THREE.PlaneGeometry(9, 58), makeRoadMaterial(1, 5));
-    baseAccessRoad.rotation.x = -Math.PI / 2; baseAccessRoad.position.set(0, 0.03, -125); scene.add(baseAccessRoad);
+    baseAccessRoad.rotation.x = -Math.PI / 2; baseAccessRoad.position.set(0, 0.03, 125); scene.add(baseAccessRoad);
 
 
     // Nouveau quartier de vie : maison témoin meublée et boutique AURA STYLE.
@@ -1988,7 +1988,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const cameraToggle = document.getElementById('aura-camera-toggle');
     const cameraClose = document.getElementById('aura-camera-close');
     const cameraOptions = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-camera-mode]'));
-    const cameraModes = { close: { distance: 3.8, height: 1.65, label: 'PROCHE' }, standard: { distance: 5.2, height: 1.95, label: 'STANDARD' }, far: { distance: 7.5, height: 2.65, label: 'ÉLOIGNÉE' } };
+    const cameraModes = { close: { distance: 4.5, height: 2.0, label: 'PROCHE' }, standard: { distance: 13, height: 5.2, label: 'STANDARD' }, far: { distance: 38, height: 13, label: 'ÉLOIGNÉE' } };
     let cameraMode: keyof typeof cameraModes = 'standard';
     try {
       const savedMode = window.localStorage.getItem('aura-camera-mode');
@@ -2223,10 +2223,12 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     let cameraYaw = Math.PI;
     let cameraPitch = 0;
     let cameraPointer: number | null = null;
+    let cameraZoom = 0;
     let previousPointerX = 0;
     let previousPointerY = 0;
     const onCameraPointerDown = (event: PointerEvent) => {
       if (event.pointerType === 'mouse' && event.button !== 0 && event.button !== 2) return;
+      event.preventDefault();
       cameraPointer = event.pointerId;
       renderer.domElement.style.cursor = 'grabbing';
       previousPointerX = event.clientX;
@@ -2246,10 +2248,15 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       renderer.domElement.style.cursor = 'grab';
       if (renderer.domElement.hasPointerCapture(event.pointerId)) renderer.domElement.releasePointerCapture(event.pointerId);
     };
+    const onCameraWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      cameraZoom = THREE.MathUtils.clamp(cameraZoom + Math.sign(event.deltaY) * 2.5, -2, 45);
+    };
     renderer.domElement.addEventListener('pointerdown', onCameraPointerDown);
-    renderer.domElement.addEventListener('pointermove', onCameraPointerMove);
-    renderer.domElement.addEventListener('pointerup', onCameraPointerUp);
+    window.addEventListener('pointermove', onCameraPointerMove);
+    window.addEventListener('pointerup', onCameraPointerUp);
     renderer.domElement.addEventListener('pointercancel', onCameraPointerUp);
+    renderer.domElement.addEventListener('wheel', onCameraWheel, { passive: false });
     let frame = 0;
     let lastNetworkUpdate = 0;
     let lastVoiceSync = 0;
@@ -2409,7 +2416,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
       if (room && performance.now() - lastVoiceSync > 500) { lastVoiceSync = performance.now(); syncVoicePeers(); }
       const cameraSettings = cameraModes[cameraMode];
-      const cameraDistance = aiming && !driving ? 2.65 : cameraSettings.distance;
+      const cameraDistance = Math.max(2.5, (aiming && !driving ? 2.65 : cameraSettings.distance) + cameraZoom);
       const cameraFocus = driving ? vehicle.position : player.position;
       const shoulder = aiming && !driving ? 0.62 : 0;
       const target = new THREE.Vector3(
@@ -2465,7 +2472,9 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           (effect.object.material as THREE.Material).dispose();
         }
       });
-      renderer.domElement.removeEventListener('pointermove', onCameraPointerMove);
+      window.removeEventListener('pointermove', onCameraPointerMove);
+      window.removeEventListener('pointerup', onCameraPointerUp);
+      renderer.domElement.removeEventListener('wheel', onCameraWheel);
       window.removeEventListener('deviceorientation', onDeviceOrientation);
       tiltButton?.removeEventListener('click', enableTilt);
       joystick?.removeEventListener('pointerdown', startJoystick);
@@ -2473,8 +2482,6 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       joystick?.removeEventListener('pointerup', stopJoystick);
       joystick?.removeEventListener('pointercancel', stopJoystick);
       renderer.domElement.removeEventListener('pointerdown', onCameraPointerDown);
-      renderer.domElement.removeEventListener('pointermove', onCameraPointerMove);
-      renderer.domElement.removeEventListener('pointerup', onCameraPointerUp);
       renderer.domElement.removeEventListener('pointercancel', onCameraPointerUp);
       cleanTouch.forEach(fn => fn?.());
       jumpButton?.removeEventListener('pointerdown', jumpTouch);
