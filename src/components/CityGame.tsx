@@ -888,6 +888,27 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const shopBannerTexture = new THREE.CanvasTexture(shopBanner); shopBannerTexture.colorSpace = THREE.SRGBColorSpace;
     const shopBannerMesh = new THREE.Mesh(new THREE.PlaneGeometry(5.2,1.3),new THREE.MeshBasicMaterial({map:shopBannerTexture}));
     shopBannerMesh.position.set(62,3,94.15); scene.add(shopBannerMesh);
+    // Appartement témoin dans l'immeuble résidentiel : chambre, penderie et coin salon.
+    const apartmentCenter = new THREE.Vector3(38, 0, 48);
+    roomBox(10, .22, 10, roomFloor, 38, .11, 48);
+    roomBox(10, 3, .24, roomWall, 38, 1.5, 43);
+    roomBox(.24, 3, 10, roomWall, 33, 1.5, 48);
+    roomBox(.24, 3, 10, roomWall, 43, 1.5, 48);
+    roomBox(3.2, 3, .24, roomWall, 34.6, 1.5, 53);
+    roomBox(3.2, 3, .24, roomWall, 41.4, 1.5, 53);
+    roomBox(10, .16, 10, roomRoof, 38, 3.2, 48);
+    roomBox(2.4, 1.7, .1, roomGlass, 36.3, 1.9, 43.2);
+    roomBox(2.4, 1.7, .1, roomGlass, 39.7, 1.9, 43.2);
+    roomBox(2.45, .34, 3.0, roomWood, 35.4, .34, 46.0);
+    roomBox(2.3, .28, 2.85, new THREE.MeshStandardMaterial({color:0xe9e4dc}), 35.4, .62, 46.0);
+    roomBox(2.2, .14, 1.15, new THREE.MeshStandardMaterial({color:0x647f9a}), 35.4, .82, 46.8);
+    roomBox(1.9, 2.4, .8, roomWood, 41.3, 1.2, 45.0);
+    roomBox(.85, 2.2, .06, new THREE.MeshStandardMaterial({color:0xb78d68}), 40.8, 1.25, 44.6);
+    roomBox(.85, 2.2, .06, new THREE.MeshStandardMaterial({color:0xb78d68}), 41.8, 1.25, 44.6);
+    roomBox(2.7, .62, .95, new THREE.MeshStandardMaterial({color:0x536d78}), 38.8, .48, 51.1);
+    roomBox(2.7, .95, .25, new THREE.MeshStandardMaterial({color:0x536d78}), 38.8, .82, 51.55);
+    roomBox(1.8, .15, 1.0, roomWood, 38.8, .46, 49.2);
+
     // Réseau de rues secondaires : relie les îlots d'immeubles au lieu d'un seul carrefour.
     const neighborhoodRoadMat = makeRoadMaterial(1, 18);
     neighborhoodRoadMat.color.set(0xd5d9dc);
