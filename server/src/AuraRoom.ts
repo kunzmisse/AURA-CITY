@@ -112,7 +112,7 @@ export class AuraRoom extends Room<WorldState> {
   private handleMove(client: Client, raw: unknown) {
     const player = this.state.players.get(client.sessionId);
     if (!player || !raw || typeof raw !== "object") return;
-    const input = raw as { x?: number; z?: number; rotation?: number; moving?: boolean; running?: boolean };
+    const input = raw as { x?: number; z?: number; rotation?: number; moving?: boolean; running?: boolean; driving?: boolean; vehicleX?: number; vehicleZ?: number; vehicleRotation?: number; vehicleModel?: number };
     const now = Date.now();
     const previous = this.lastInput.get(client.sessionId) ?? 0;
     if (now - previous < 35) return;
@@ -125,6 +125,14 @@ export class AuraRoom extends Room<WorldState> {
     player.rotation = Math.max(-Math.PI, Math.min(Math.PI, rotation));
     player.moving = Boolean(input.moving);
     player.running = Boolean(input.running) && player.moving;
+    player.driving = Boolean(input.driving);
+    const vehicleX = Number(input.vehicleX), vehicleZ = Number(input.vehicleZ), vehicleRotation = Number(input.vehicleRotation), vehicleModel = Number(input.vehicleModel);
+    if ([vehicleX, vehicleZ, vehicleRotation, vehicleModel].every(Number.isFinite)) {
+      player.vehicleX = Math.max(-100, Math.min(100, vehicleX));
+      player.vehicleZ = Math.max(-100, Math.min(100, vehicleZ));
+      player.vehicleRotation = Math.max(-Math.PI, Math.min(Math.PI, vehicleRotation));
+      player.vehicleModel = Math.max(0, Math.min(3, Math.round(vehicleModel)));
+    }
   }
 
   private handleChat(client: Client, raw: unknown) {
