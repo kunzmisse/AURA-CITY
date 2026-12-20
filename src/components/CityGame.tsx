@@ -2249,8 +2249,19 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       if (renderer.domElement.hasPointerCapture(event.pointerId)) renderer.domElement.releasePointerCapture(event.pointerId);
     };
     const onCameraWheel = (event: WheelEvent) => {
+      // Pavé tactile : le défilement horizontal à deux doigts fait pivoter la vue.
+      // Le défilement vertical et le pincement à deux doigts règlent la distance.
       event.preventDefault();
-      cameraZoom = THREE.MathUtils.clamp(cameraZoom + Math.sign(event.deltaY) * 2.5, -2, 45);
+      if (event.ctrlKey || event.metaKey) {
+        cameraZoom = THREE.MathUtils.clamp(cameraZoom + event.deltaY * 0.045, -2, 45);
+        return;
+      }
+      if (Math.abs(event.deltaX) > Math.abs(event.deltaY) * 0.65) {
+        cameraYaw -= event.deltaX * 0.008;
+        cameraPitch = THREE.MathUtils.clamp(cameraPitch + event.deltaY * 0.003, -1.5, 2.2);
+      } else {
+        cameraZoom = THREE.MathUtils.clamp(cameraZoom + Math.sign(event.deltaY) * 2.5, -2, 45);
+      }
     };
     renderer.domElement.addEventListener('pointerdown', onCameraPointerDown);
     window.addEventListener('pointermove', onCameraPointerMove);
@@ -2594,7 +2605,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         </div><footer className="aura-map-footer"><span>CARTE DU MONDE JOUABLE · ZOOM + / −</span><button onClick={() => setMapOpen(false)}>RETOURNER EN VILLE</button></footer>
       </div>
     </div>}
-    <div id="aura-chat-panel" className="aura-chat-panel"><div className="aura-chat-head"><b>CHAT · AURA CITY</b><button type="button" className="aura-chat-collapse" aria-label="Réduire le chat" onClick={() => document.getElementById("aura-chat-panel")?.classList.toggle("is-open")}>−</button><span>PROXIMITÉ VILLE</span></div><div id="aura-chat-log" className="aura-chat-log"><div className="aura-chat-line system"><b>AURA CITY</b><span>Bienvenue dans la ville. Respecte les règles RP.</span></div></div><div className="aura-chat-compose"><input id="aura-chat-input" maxLength={180} placeholder="Écrire un message..." aria-label="Message de chat"/><button id="aura-chat-send" type="button">ENVOYER</button></div></div><div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD · MAJ courir · ESPACE sauter · B viser (clic droit maintenu) · E entrer/sortir · F faire le plein · G mairie · Glisse pour tourner la caméra</span><small>{username} · {networkStatus}</small></div>
+    <div id="aura-chat-panel" className="aura-chat-panel"><div className="aura-chat-head"><b>CHAT · AURA CITY</b><button type="button" className="aura-chat-collapse" aria-label="Réduire le chat" onClick={() => document.getElementById("aura-chat-panel")?.classList.toggle("is-open")}>−</button><span>PROXIMITÉ VILLE</span></div><div id="aura-chat-log" className="aura-chat-log"><div className="aura-chat-line system"><b>AURA CITY</b><span>Bienvenue dans la ville. Respecte les règles RP.</span></div></div><div className="aura-chat-compose"><input id="aura-chat-input" maxLength={180} placeholder="Écrire un message..." aria-label="Message de chat"/><button id="aura-chat-send" type="button">ENVOYER</button></div></div><div className="game-hint"><b>SE DÉPLACER</b><span> ZQSD / WASD · MAJ courir · ESPACE sauter · B viser (clic droit maintenu) · E entrer/sortir · F faire le plein · G mairie · Pavé tactile : glisser avec clic pour tourner · deux doigts horizontalement pour pivoter · défilement vertical pour zoomer</span><small>{username} · {networkStatus}</small></div>
     <div id="aura-interaction-choice" className="aura-interaction-choice" role="dialog" aria-modal="true" aria-label="Choisir une interaction" style={{position:"absolute",zIndex:30,left:"50%",top:"50%",transform:"translate(-50%,-50%)",width:"min(340px, calc(100% - 32px))",padding:20,borderRadius:18,border:"1px solid #6ecbff",background:"#0b1b2bed",color:"#fff",boxShadow:"0 16px 50px #000b",display:"none",textAlign:"center"}}>
       <b style={{display:"block",fontSize:16,letterSpacing:1,marginBottom:8}}>QUE SOUHAITES-TU FAIRE ?</b>
       <p style={{fontSize:13,color:"#c4d8e8",margin:"0 0 14px"}}>Plusieurs interactions sont possibles ici. Choisis toi-même.</p>
