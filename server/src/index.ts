@@ -129,25 +129,32 @@ const httpServer = createServer(async (req, res) => {
       return;
     }
     let responseData: unknown = data;
-    // Some deployed PostgREST schemas may expose an older JSONB return shape.
-    // The RPC still performs the SECURITY DEFINER admin check before this fallback.
-    if (url.pathname === "/admin/players" && !Array.isArray(responseData)) {
-      const wrapped = responseData && typeof responseData === "object" ? responseData as Record<string, unknown> : {};
-      const nested = wrapped.players ?? wrapped.items ?? wrapped.rows ?? wrapped.data;
-      if (Array.isArray(nested)) {
-        responseData = nested;
-      } else {
-        const { data: rows, error: rowsError } = await userClient
-          .from("profiles")
-          .select("id,email,username,role,cash,bank,level,job,created_at")
-          .order("created_at", { ascending: false })
-          .range(Math.max(0, Number(url.searchParams.get("offset") ?? 0) || 0), Math.max(0, Number(url.searchParams.get("offset") ?? 0) || 0) + 49);
-        if (rowsError) {
-          sendJson(res, 400, { error: "Liste des joueurs indisponible : " + rowsError.message });
-          return;
-        }
-        responseData = (rows ?? []).map((row) => ({ ...row, email: row.email ?? "" }));
+    if (url.pathname === "/admin/players") {
+      // Normalize JSONB arrays returned directly or wrapped by PostgREST/API versions.
+      if (typeof responseData === "string") {
+        try { responseData = JSON.parse(responseData); } catch { /* handled below */ }
       }
+      for (let depth = 0; depth < 3 && responseData && typeof responseData === "object" && !Array.isArray(responseData); depth += 1) {
+        const wrapped = responseData as Record<string, unknown>;
+        const nested = wrapped.players ?? wrapped.items ?? wrapped.rows ?? wrapped.data ?? wrapped.result;
+        if (nested === undefined || nested === responseData) break;
+        responseData = nested;
+        if (typeof responseData === "string") {
+          try { responseData = JSON.parse(responseData); } catch { break; }
+        }
+      }
+      if (!Array.isArray(responseData)) {
+        console.error("[admin] Invalid players RPC shape", JSON.stringify({
+          type: responseData === null ? "null" : typeof responseData,
+          keys: responseData && typeof responseData === "object" ? Object.keys(responseData as object) : [],
+        }));
+        sendJson(res, 502, { error: "La fonction Supabase aura_admin_list_players n'a pas renvoyé une liste. Vérifie le déploiement du serveur et la fonction SQL." });
+        return;
+      }
+    }
+    if (url.pathname === "/admin/overview" && responseData && typeof responseData === "object" && !Array.isArray(responseData)) {
+      // Online presence lives in the realtime process, not in PostgreSQL.
+      responseData = { ...(responseData as Record<string, unknown>), players_online: getAuraOnlinePlayers() };
     }
     const resultShape = {
       functionName,
