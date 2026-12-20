@@ -7,7 +7,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { createCharacter } from 'ara3d';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { Client } from 'colyseus.js';
+import { Client, getStateCallbacks } from 'colyseus.js';
 import { supabase } from '../lib/supabase';
 
 type Props = { onExit: () => void; accessToken: string; username: string; appearance?: Record<string, unknown> };
@@ -1406,6 +1406,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const network = new Client(serverUrl);
     network.joinOrCreate('aura_city', { token: accessToken, appearance }).then((joined: any) => {
       room = joined;
+      const stateCallbacks = getStateCallbacks(joined);
       joined.onLeave((code: number) => {
         setNetworkStatus(`Déconnecté du monde · code ${code}`);
         cleanupVoice();
@@ -1563,13 +1564,13 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           installAraCharacter(avatar, character, sessionId);
         }).catch((error) => console.warn('Impossible de générer le personnage 3D de', remote.username, error));
         applyRemoteState();
-        remote.onChange(applyRemoteState);
+        stateCallbacks(remote).onChange(applyRemoteState);
         setNetworkStatus(`Connecté · ${joined.state.players.size} joueur(s)`);
       };
-      joined.state.players.onAdd(addRemotePlayer);
+      stateCallbacks(joined.state).players.onAdd(addRemotePlayer);
       // Les joueurs déjà présents peuvent être inclus dans l'état initial reçu avant l'inscription du callback.
       joined.state.players.forEach((remote: any, sessionId: string) => addRemotePlayer(remote, sessionId));
-      joined.state.players.onRemove((_remote: any, sessionId: string) => {
+      stateCallbacks(joined.state).players.onRemove((_remote: any, sessionId: string) => {
         closeVoicePeer(sessionId, true);
         pendingVoiceCandidates.delete(sessionId);
         const avatar = remotePlayers.get(sessionId);
