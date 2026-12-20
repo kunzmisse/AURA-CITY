@@ -134,7 +134,7 @@ export class AuraRoom extends Room<WorldState> {
     const previous = this.lastChat.get(client.sessionId) ?? 0;
     if (now - previous < 900) return;
     this.lastChat.set(client.sessionId, now);
-    const text = String((raw as { text?: unknown }).text ?? "").replace(/[\\u0000-\\u001f\\u007f]/g, "").trim().slice(0, 180);
+    const text = String((raw as { text?: unknown }).text ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 180);
     if (!text) return;
     // Chat de proximité : seuls les joueurs situés dans un rayon de 28 m reçoivent le message.
     const radiusSquared = 10 * 10;
