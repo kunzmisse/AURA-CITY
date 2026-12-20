@@ -1282,6 +1282,12 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     };
 
     const createAuraCharacter = async (data: Record<string, unknown>) => {
+      let currentOutfitStyle = typeof appearance?.outfitStyle === 'string' ? appearance.outfitStyle : 'streetwear';
+      try {
+        const savedOutfit = window.localStorage.getItem('aura-outfit-style');
+        if (savedOutfit && ['streetwear', 'casual', 'elegant'].includes(savedOutfit)) currentOutfitStyle = savedOutfit;
+      } catch { /* Le choix reste valable pendant cette session. */ }
+
       const gender = data.gender === 'female' ? 'female' : 'male';
       const female = gender === 'female';
       const ageValue = Number(data.age);
@@ -1378,7 +1384,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
     };
 
-    createAuraCharacter({ ...(appearance || {}), name: username }).then(character => {
+    createAuraCharacter({ ...(appearance || {}), name: username, outfitStyle: currentOutfitStyle }).then(character => {
       installAraCharacter(player, character);
       console.info('AURA realistic human character loaded', character.height, 'm');
     }).catch(error => {
