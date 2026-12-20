@@ -601,37 +601,42 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
 
     // Relief montagneux accessible : le même profil sert au maillage et au sol du personnage.
     const mountainGroundHeight = (x: number, z: number) => {
-      if (Math.abs(x) < 34 && Math.abs(z - 235) < 31) return 48;
-      const main = 48 * Math.exp(-Math.pow((z - 235) / 78, 2)) * Math.exp(-Math.pow(x / 82, 2));
-      const westPeak = 16 * Math.exp(-Math.pow((z - 205) / 46, 2)) * Math.exp(-Math.pow((x + 62) / 30, 2));
-      const eastPeak = 19 * Math.exp(-Math.pow((z - 250) / 52, 2)) * Math.exp(-Math.pow((x - 61) / 29, 2));
-      return Math.max(0, main + westPeak + eastPeak);
+      const main = 47 * Math.exp(-Math.pow((z - 235) / 83, 2)) * Math.exp(-Math.pow(x / 86, 2));
+      const westPeak = 17 * Math.exp(-Math.pow((z - 205) / 48, 2)) * Math.exp(-Math.pow((x + 62) / 31, 2));
+      const eastPeak = 20 * Math.exp(-Math.pow((z - 250) / 55, 2)) * Math.exp(-Math.pow((x - 61) / 30, 2));
+      const valley = -5.5 * Math.exp(-Math.pow((x - 8) / 19, 2)) * Math.exp(-Math.pow((z - 178) / 42, 2));
+      const naturalBase = Math.max(0, main + westPeak + eastPeak + valley);
+      const plateauMetric = Math.max(Math.abs(x) / 38, Math.abs(z - 235) / 34);
+      const plateau = 1 - THREE.MathUtils.smoothstep(plateauMetric, 0.78, 1.42);
+      const broadNoise = Math.sin(x * 0.071 + z * 0.029) * 2.1 + Math.cos(x * 0.047 - z * 0.063) * 1.65;
+      const ridgeNoise = Math.sin(x * 0.17 + z * 0.095) * 1.05 + Math.cos(x * 0.13 - z * 0.15) * 0.82;
+      const fineNoise = Math.sin(x * 0.39 + z * 0.27) * 0.28 + Math.cos(x * 0.31 - z * 0.34) * 0.22;
+      const roughness = (broadNoise + ridgeNoise + fineNoise) * Math.min(1, naturalBase / 13) * (1 - plateau);
+      return Math.max(0, THREE.MathUtils.lerp(naturalBase + roughness, 48, plateau));
     };
-    const mountainGeometry = new THREE.PlaneGeometry(180, 280, 100, 140);
+    const mountainGeometry = new THREE.PlaneGeometry(180, 280, 160, 240);
     const mountainPositions = mountainGeometry.attributes.position as THREE.BufferAttribute;
-    const mountainColors: number[] = [];
     for (let i = 0; i < mountainPositions.count; i++) {
       const px = mountainPositions.getX(i);
       const pz = mountainPositions.getY(i);
-      const worldZ = 225 + pz;
-      const height = mountainGroundHeight(px, worldZ);
-      mountainPositions.setZ(i, height);
-      const variation = (Math.sin(px * 0.19 + pz * 0.13) + Math.cos(px * 0.11 - pz * 0.17)) * 0.035;
-      const rock = new THREE.Color(0x77766f);
-      const alpineGrass = new THREE.Color(0x68745f);
-      const summitStone = new THREE.Color(0xa6a39a);
-      const tint = height < 13 ? alpineGrass : rock;
-      if (height > 37) tint.lerp(summitStone, THREE.MathUtils.clamp((height - 37) / 16, 0, 0.72));
-      mountainColors.push(
-        THREE.MathUtils.clamp(tint.r + variation, 0, 1),
-        THREE.MathUtils.clamp(tint.g + variation, 0, 1),
-        THREE.MathUtils.clamp(tint.b + variation, 0, 1)
-      );
+      mountainPositions.setZ(i, mountainGroundHeight(px, 225 + pz));
     }
-    mountainGeometry.setAttribute('color', new THREE.Float32BufferAttribute(mountainColors, 3));
     mountainGeometry.computeVertexNormals();
-    const mountainMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 1, metalness: 0 });
-    const mountains = new THREE.Mesh(mountainGeometry, mountainMat);
+    const mountainMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, metalness: 0 });
+    const mountainTextureLoader = new THREE.TextureLoader();
+    const applyMountainTexture = (url: string, slot: 'map' | 'normalMap', colorTexture = false) => {
+      mountainTextureLoader.load(url, texture => {
+        texture.wrapS = THREE.RepeatWrapping;
+        texture.wrapT = THREE.RepeatWrapping;
+        texture.repeat.set(7, 11);
+        texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+        if (colorTexture) texture.colorSpace = THREE.SRGBColorSpace;
+        mountainMat[slot] = texture;
+        mountainMat.needsUpdate = true;
+      }, undefined, error => console.warn('AURA CITY : texture montagne indisponible', url, error));
+    };
+    applyMountainTexture('https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocky_terrain/rocky_terrain_diff_1k.jpg', 'map', true);
+    applyMountainTexture('https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocky_terrain/rocky_terrain_nor_gl_1k.jpg', 'normalMap');
     mountains.rotation.x = -Math.PI / 2;
     mountains.position.set(0, 0, 225);
     mountains.receiveShadow = true;
@@ -645,7 +650,34 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       const x = 63 - 17 * Math.sin(t * Math.PI * 1.55);
       trailPoints.push(new THREE.Vector3(x, mountainGroundHeight(x, z) + 0.28, z));
     }
-    const mountainTrail = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(trailPoints), 180, 2.5, 8, false), new THREE.MeshStandardMaterial({ color: 0x9a8b72, roughness: 1 }));
+    const trailCurve = new THREE.CatmullRomCurve3(trailPoints);
+    const trailVertices: number[] = [];
+    const trailUvs: number[] = [];
+    const trailIndices: number[] = [];
+    const trailSegments = 220;
+    for (let i = 0; i <= trailSegments; i++) {
+      const t = i / trailSegments;
+      const point = trailCurve.getPointAt(t);
+      const tangent = trailCurve.getTangentAt(t).normalize();
+      const side = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
+      const leftX = point.x + side.x * 2.4;
+      const leftZ = point.z + side.z * 2.4;
+      const rightX = point.x - side.x * 2.4;
+      const rightZ = point.z - side.z * 2.4;
+      trailVertices.push(leftX, mountainGroundHeight(leftX, leftZ) + 0.22, leftZ);
+      trailVertices.push(rightX, mountainGroundHeight(rightX, rightZ) + 0.22, rightZ);
+      trailUvs.push(0, t * 18, 1, t * 18);
+      if (i < trailSegments) {
+        const a = i * 2;
+        trailIndices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    }
+    const trailGeometry = new THREE.BufferGeometry();
+    trailGeometry.setAttribute('position', new THREE.Float32BufferAttribute(trailVertices, 3));
+    trailGeometry.setAttribute('uv', new THREE.Float32BufferAttribute(trailUvs, 2));
+    trailGeometry.setIndex(trailIndices);
+    trailGeometry.computeVertexNormals();
+    const mountainTrail = new THREE.Mesh(trailGeometry, new THREE.MeshStandardMaterial({ color: 0x9a8b72, roughness: 1, side: THREE.DoubleSide }));
     mountainTrail.receiveShadow = true; scene.add(mountainTrail);
     const trailEdgeMat = new THREE.MeshStandardMaterial({ color: 0x5c5548, roughness: 1 });
     for (let i = 5; i < trailPoints.length; i += 8) {
