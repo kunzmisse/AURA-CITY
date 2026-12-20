@@ -536,7 +536,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       const ridge = Math.max(0, 1 - Math.abs(px) / 75);
       const peaks = 0.55 + 0.45 * Math.sin(pz * 0.055) * Math.cos(pz * 0.021 + px * 0.035);
       const rough = Math.sin(px * 0.19 + pz * 0.13) * 2.4 + Math.cos(px * 0.11 - pz * 0.17) * 1.8;
-      const height = 5 + ridge * (34 + peaks * 34) + rough * ridge;
+      const height = 5 + ridge * (24 + peaks * 18) + rough * ridge;
       mountainPositions.setZ(i, height);
       const shade = THREE.MathUtils.clamp(0.42 + height / 150 + rough / 60, 0.25, 0.82);
       mountainColors.push(shade * 0.78, shade * 0.82, shade * 0.84);
@@ -736,14 +736,14 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     // Bâtiments urbains réalistes : GLB PBR texturés, licence CC0.
     // Les dimensions sont recalculées depuis chaque modèle pour le poser au sol
     // et créer une collision adaptée, au lieu de cubes de remplacement.
-    const loadCityLandmark = (url: string, x: number, z: number, scale: number, rotationY = 0) => {
+    const loadCityLandmark = (url: string, x: number, z: number, scale: number, rotationY = 0, groundHeight = 0) => {
       getArchitecture(url).then(source => {
         const landmark = source.clone(true);
         landmark.scale.setScalar(scale);
         landmark.rotation.y = rotationY;
         landmark.updateMatrixWorld(true);
         const initialBounds = new THREE.Box3().setFromObject(landmark);
-        landmark.position.set(x, -initialBounds.min.y, z);
+        landmark.position.set(x, groundHeight - initialBounds.min.y, z);
         landmark.updateMatrixWorld(true);
         const bounds = new THREE.Box3().setFromObject(landmark);
         landmark.traverse(object => {
@@ -791,15 +791,15 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     // Base militaire fictive au sommet : bâtiments de caserne, hangar et tour de contrôle.
     const basePadMat = new THREE.MeshStandardMaterial({ color: 0x777d75, roughness: 0.95 });
     const basePad = new THREE.Mesh(new THREE.BoxGeometry(72, 1.1, 62), basePadMat);
-    basePad.position.set(0, 47, -178); basePad.receiveShadow = true; scene.add(basePad);
-    loadCityLandmark(architectureUrls[1], -20, -190, 15);
-    loadCityLandmark(architectureUrls[2], 0, -190, 17);
-    loadCityLandmark(architectureUrls[0], 21, -190, 14);
+    basePad.position.set(0, 48, -178); basePad.receiveShadow = true; scene.add(basePad);
+    loadCityLandmark(architectureUrls[1], -20, -190, 15, 0, 48);
+    loadCityLandmark(architectureUrls[2], 0, -190, 17, 0, 48);
+    loadCityLandmark(architectureUrls[0], 21, -190, 14, 0, 48);
     const baseHangarMat = new THREE.MeshStandardMaterial({ color: 0x68716d, metalness: 0.35, roughness: 0.72 });
     const hangar = new THREE.Mesh(new THREE.BoxGeometry(20, 9, 15), baseHangarMat);
-    hangar.position.set(0, 52, -157); hangar.castShadow = true; hangar.receiveShadow = true; scene.add(hangar);
+    hangar.position.set(0, 53, -157); hangar.castShadow = true; hangar.receiveShadow = true; scene.add(hangar);
     const hangarRoof = new THREE.Mesh(new THREE.BoxGeometry(21, 0.65, 16), bridgeRailMat);
-    hangarRoof.position.set(0, 56.7, -157); scene.add(hangarRoof);
+    hangarRoof.position.set(0, 57.7, -157); scene.add(hangarRoof);
     const baseAccessRoad = new THREE.Mesh(new THREE.PlaneGeometry(9, 58), makeRoadMaterial(1, 5));
     baseAccessRoad.rotation.x = -Math.PI / 2; baseAccessRoad.position.set(0, 0.03, -125); scene.add(baseAccessRoad);
 
