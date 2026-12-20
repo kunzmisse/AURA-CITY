@@ -637,6 +637,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     };
     applyMountainTexture('https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocky_terrain/rocky_terrain_diff_1k.jpg', 'map', true);
     applyMountainTexture('https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocky_terrain/rocky_terrain_nor_gl_1k.jpg', 'normalMap');
+    const mountains = new THREE.Mesh(mountainGeometry, mountainMat);
     mountains.rotation.x = -Math.PI / 2;
     mountains.position.set(0, 0, 225);
     mountains.receiveShadow = true;
