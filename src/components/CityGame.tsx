@@ -27,24 +27,24 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     if (!host) return;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x9eaaae);
-    scene.fog = new THREE.Fog(0x9aa3a3, 140, 850);
+    scene.background = new THREE.Color(0x78b9e8);
+    scene.fog = new THREE.Fog(0x9bc7df, 180, 1600);
 
-    const camera = new THREE.PerspectiveCamera(65, host.clientWidth / host.clientHeight, 0.1, 1000);
+    const camera = new THREE.PerspectiveCamera(65, host.clientWidth / host.clientHeight, 0.1, 3000);
     camera.position.set(0, 5, 9);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(host.clientWidth, host.clientHeight);
     renderer.domElement.style.touchAction = 'none';
-    renderer.domElement.style.background = '#9eaaae';
+    renderer.domElement.style.background = '#78b9e8';
     renderer.domElement.style.cursor = 'grab';
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
-    renderer.setClearColor(0x9bb7cc, 1);
+    renderer.setClearColor(0x78b9e8, 1);
     host.appendChild(renderer.domElement);
 
     // Pipeline de rendu inspiré du moteur de référence : lumière diffuse,
@@ -60,10 +60,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
 
-    const skyNight = new THREE.Color(0x101923);
-    const skyDay = new THREE.Color(0x9eaaae);
-    const fogNight = new THREE.Color(0x151e25);
-    const fogDay = new THREE.Color(0x9aa3a3);
+    const skyNight = new THREE.Color(0x78b9e8);
+    const skyDay = new THREE.Color(0x78b9e8);
+    const fogNight = new THREE.Color(0x9bc7df);
+    const fogDay = new THREE.Color(0x9bc7df);
     const hemi = new THREE.HemisphereLight(0xfff1dc, 0x5d594d, 1.4);
     scene.add(hemi);
     const sun = new THREE.DirectionalLight(0xffe3bd, 3.1);
@@ -2294,17 +2294,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           weaponEffects.splice(i, 1);
         }
       }
-      const cycleTime = dayNightElapsed % 2400;
-      let daylight = 1;
-      if (cycleTime >= 1080 && cycleTime < 1200) {
-        const transition = (cycleTime - 1080) / 120;
-        daylight = 1 - transition * transition * (3 - 2 * transition);
-      } else if (cycleTime >= 1200 && cycleTime < 2280) {
-        daylight = 0;
-      } else if (cycleTime >= 2280) {
-        const transition = (cycleTime - 2280) / 120;
-        daylight = transition * transition * (3 - 2 * transition);
-      }
+      // Affichage permanent en journée : évite le ciel et la ville presque noirs.
+      const daylight = 1;
       scene.background = dayNightSky.lerpColors(skyNight, skyDay, daylight);
       if (scene.fog instanceof THREE.Fog) scene.fog.color.copy(dayNightFog.lerpColors(fogNight, fogDay, daylight));
       hemi.intensity = THREE.MathUtils.lerp(0.38, 1.65, daylight);
