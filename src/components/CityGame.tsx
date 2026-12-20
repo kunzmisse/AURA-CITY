@@ -104,6 +104,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     };
     // Matériaux conservés pour les accessoires intérieurs et éléments de décor secondaires.
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x26374a, metalness: 0.72, roughness: 0.34 });
+    const civicDark = new THREE.MeshStandardMaterial({ color: 0x14283b, roughness: 0.7 });
     const treeTrunkMat = new THREE.MeshStandardMaterial({ color: 0x60452f, roughness: 1 });
     const foliageMat = new THREE.MeshStandardMaterial({ color: 0x1d765b, roughness: 1 });
     const benchMat = new THREE.MeshStandardMaterial({ color: 0x34485d, roughness: 0.78 });
