@@ -28,7 +28,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x9eaaae);
-    scene.fog = new THREE.Fog(0x9aa3a3, 75, 390);
+    scene.fog = new THREE.Fog(0x9aa3a3, 100, 520);
 
     const camera = new THREE.PerspectiveCamera(65, host.clientWidth / host.clientHeight, 0.1, 520);
     camera.position.set(0, 5, 9);
@@ -166,6 +166,41 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     crossRoad.position.y = 0.02;
     crossRoad.receiveShadow = true;
     scene.add(crossRoad);
+
+    // Réseau d'avenues secondaires pour relier les nouveaux quartiers.
+    for (const avenueX of [-75, -25, 25, 75]) {
+      const avenue = new THREE.Mesh(new THREE.PlaneGeometry(11, 390), makeRoadMaterial(1, 34));
+      avenue.rotation.x = -Math.PI / 2; avenue.position.set(avenueX, 0.018, 0); avenue.receiveShadow = true; scene.add(avenue);
+    }
+    for (const avenueZ of [-75, 75, 150]) {
+      const avenue = new THREE.Mesh(new THREE.PlaneGeometry(390, 11), makeRoadMaterial(34, 1));
+      avenue.rotation.x = -Math.PI / 2; avenue.position.set(0, 0.019, avenueZ); avenue.receiveShadow = true; scene.add(avenue);
+    }
+
+    // Canal paysager et quatre ponts routiers praticables.
+    const canalMat = new THREE.MeshStandardMaterial({ color: 0x426f7d, roughness: 0.2, metalness: 0.08 });
+    const canal = new THREE.Mesh(new THREE.PlaneGeometry(390, 15), canalMat);
+    canal.rotation.x = -Math.PI / 2; canal.position.set(0, -0.035, 112); scene.add(canal);
+    const bridgeDeckMat = new THREE.MeshStandardMaterial({ color: 0x777d7d, roughness: 0.86 });
+    const bridgeRailMat = new THREE.MeshStandardMaterial({ color: 0x39464d, metalness: 0.68, roughness: 0.38 });
+    for (const bridgeX of [-75, -25, 25, 75]) {
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(12, 0.65, 34), bridgeDeckMat);
+      deck.position.set(bridgeX, 0.55, 112); deck.receiveShadow = true; deck.castShadow = true; scene.add(deck);
+      const asphaltDeck = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 33), makeRoadMaterial(1, 3));
+      asphaltDeck.rotation.x = -Math.PI / 2; asphaltDeck.position.set(bridgeX, 0.89, 112); scene.add(asphaltDeck);
+      for (const side of [-1, 1]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.15, 34), bridgeRailMat);
+        rail.position.set(bridgeX + side * 5.7, 1.38, 112); rail.castShadow = true; scene.add(rail);
+        for (let z = 96; z <= 128; z += 4) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.5, 0.24), bridgeRailMat);
+          post.position.set(bridgeX + side * 5.7, 1.35, z); scene.add(post);
+        }
+      }
+      for (const z of [94.5, 129.5]) {
+        const abutment = new THREE.Mesh(new THREE.BoxGeometry(13, 1.8, 2), new THREE.MeshStandardMaterial({ color: 0x85827b, roughness: 0.95 }));
+        abutment.position.set(bridgeX, -0.25, z); scene.add(abutment);
+      }
+    }
 
     // Trottoirs surélevés qui bordent les deux grands axes.
     const sidewalkTexture = asphaltDiffuse.clone();
@@ -491,6 +526,30 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     // Mairie : bâtiment municipal français réaliste en pierre, avec clocher et toiture ardoise.
     loadCityBuilding('https://cdn.mint.gg/owned-artifacts/ea181258a875e15d06a0f78d634c76ad1a37a23938096c94fa1a76762c7a7dee', -29, 32, 14, 14, 10, 0);
 
+    // Relief montagneux au loin : chaîne rocheuse en maillage 3D avec crêtes irrégulières.
+    const mountainGeometry = new THREE.PlaneGeometry(150, 300, 64, 96);
+    const mountainPositions = mountainGeometry.attributes.position as THREE.BufferAttribute;
+    const mountainColors: number[] = [];
+    for (let i = 0; i < mountainPositions.count; i++) {
+      const px = mountainPositions.getX(i);
+      const pz = mountainPositions.getY(i);
+      const ridge = Math.max(0, 1 - Math.abs(px) / 75);
+      const peaks = 0.55 + 0.45 * Math.sin(pz * 0.055) * Math.cos(pz * 0.021 + px * 0.035);
+      const rough = Math.sin(px * 0.19 + pz * 0.13) * 2.4 + Math.cos(px * 0.11 - pz * 0.17) * 1.8;
+      const height = 5 + ridge * (34 + peaks * 34) + rough * ridge;
+      mountainPositions.setZ(i, height);
+      const shade = THREE.MathUtils.clamp(0.42 + height / 150 + rough / 60, 0.25, 0.82);
+      mountainColors.push(shade * 0.78, shade * 0.82, shade * 0.84);
+    }
+    mountainGeometry.setAttribute('color', new THREE.Float32BufferAttribute(mountainColors, 3));
+    mountainGeometry.computeVertexNormals();
+    const mountainMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 1, metalness: 0 });
+    const mountains = new THREE.Mesh(mountainGeometry, mountainMat);
+    mountains.rotation.x = -Math.PI / 2;
+    mountains.position.set(0, 0, -178);
+    mountains.receiveShadow = true;
+    scene.add(mountains);
+
     // Skyline lointaine : tours et immeubles issus des mêmes vrais modèles GLB.
     for (let i = 0; i < 24; i++) {
       const side = i % 2 === 0 ? -1 : 1;
@@ -718,12 +777,31 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     // Pôle de services : hôpital et concessionnaire automobile.
     loadCityLandmark(
       'https://cdn.mint.gg/owned-artifacts/7145cfefcea5448e0b982084d66776ac8f4704b14d091b013fff5e789a679ba0',
-      -49, -30, 14
+      -49, -30, 21
     );
+    // Grand commissariat : bâtiment de bureaux réutilisé comme architecture civique, avec parvis.
+    loadCityLandmark(architectureUrls[0], 58, 42, 18, Math.PI / 2);
+    const policeForecourt = new THREE.Mesh(new THREE.PlaneGeometry(28, 22), new THREE.MeshStandardMaterial({ color: 0x8c9290, roughness: 0.95 }));
+    policeForecourt.rotation.x = -Math.PI / 2; policeForecourt.position.set(58, 0.025, 55); scene.add(policeForecourt);
     loadCityLandmark(
       'https://cdn.mint.gg/owned-artifacts/006010616a753da774713f7eb674444193e9a8c7caa1f1e561b938ae40f63917',
       49, -30, 15
     );
+
+    // Base militaire fictive au sommet : bâtiments de caserne, hangar et tour de contrôle.
+    const basePadMat = new THREE.MeshStandardMaterial({ color: 0x777d75, roughness: 0.95 });
+    const basePad = new THREE.Mesh(new THREE.BoxGeometry(72, 1.1, 62), basePadMat);
+    basePad.position.set(0, 47, -178); basePad.receiveShadow = true; scene.add(basePad);
+    loadCityLandmark(architectureUrls[1], -20, -190, 15);
+    loadCityLandmark(architectureUrls[2], 0, -190, 17);
+    loadCityLandmark(architectureUrls[0], 21, -190, 14);
+    const baseHangarMat = new THREE.MeshStandardMaterial({ color: 0x68716d, metalness: 0.35, roughness: 0.72 });
+    const hangar = new THREE.Mesh(new THREE.BoxGeometry(20, 9, 15), baseHangarMat);
+    hangar.position.set(0, 52, -157); hangar.castShadow = true; hangar.receiveShadow = true; scene.add(hangar);
+    const hangarRoof = new THREE.Mesh(new THREE.BoxGeometry(21, 0.65, 16), bridgeRailMat);
+    hangarRoof.position.set(0, 56.7, -157); scene.add(hangarRoof);
+    const baseAccessRoad = new THREE.Mesh(new THREE.PlaneGeometry(9, 58), makeRoadMaterial(1, 5));
+    baseAccessRoad.rotation.x = -Math.PI / 2; baseAccessRoad.position.set(0, 0.03, -125); scene.add(baseAccessRoad);
 
 
     // Nouveau quartier de vie : maison témoin meublée et boutique AURA STYLE.
