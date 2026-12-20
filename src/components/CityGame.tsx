@@ -73,6 +73,42 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
 
     // Ciel neutre et lisible, sans dôme atmosphérique qui masque la scène.
 
+    // Bibliothèque de props 3D réalistes CC0 avec textures intégrées (GLB).
+    const realisticPropLoader = new GLTFLoader();
+    const realisticPropCache = new Map<string, Promise<THREE.Group>>();
+    const addRealisticProp = (url: string, x: number, z: number, scale: number, rotationY = 0) => {
+      let pending = realisticPropCache.get(url);
+      if (!pending) {
+        pending = new Promise<THREE.Group>((resolve, reject) => {
+          realisticPropLoader.load(url, gltf => resolve(gltf.scene), undefined, reject);
+        });
+        realisticPropCache.set(url, pending);
+      }
+      pending.then(source => {
+        const model = source.clone(true);
+        model.scale.setScalar(scale);
+        model.rotation.y = rotationY;
+        model.updateMatrixWorld(true);
+        const bounds = new THREE.Box3().setFromObject(model);
+        const center = new THREE.Vector3();
+        bounds.getCenter(center);
+        model.position.set(x - center.x, -bounds.min.y, z - center.z);
+        model.traverse(object => {
+          if (object instanceof THREE.Mesh) {
+            object.castShadow = true;
+            object.receiveShadow = true;
+          }
+        });
+        scene.add(model);
+      }).catch(error => console.warn('AURA CITY : modèle 3D CC0 indisponible', url, error));
+    };
+    const realisticCityProps = {
+      ledStreetLight: 'https://cdn.mint.gg/owned-artifacts/703e16a74558afc89526d022c382d0874b5f8f32187a87169b01bb7d7943376d',
+      parkBench: 'https://cdn.mint.gg/owned-artifacts/66e577eec77b4728d9ff2c4541b14851ace4871dcd577c421290a394c1372821',
+      busStop: 'https://cdn.mint.gg/owned-artifacts/135ca8f584c8edbf710d5bb8fcd0940e06cf64cc5926019d4fe48b31e63e1e63',
+      palmTree: 'https://cdn.mint.gg/owned-artifacts/0a2d550bda23727dbfe230ea8859ae7fe8587d850e653f1fe4bcbc9f9b60f25f'
+    };
+
     // Textures photographiques PBR Poly Haven (CC0) : matériaux scannés, pas de motifs dessinés.
     const textureLoader = new THREE.TextureLoader();
     const asphaltDiffuse = textureLoader.load(
@@ -140,22 +176,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     addSidewalk(210, 1.8, 0, -8.0);
     addSidewalk(210, 1.8, 0, 8.0);
 
-    // Éclairage urbain : lampadaires espacés le long des trottoirs.
-    const poleMat = new THREE.MeshStandardMaterial({ color: 0x26374a, metalness: 0.72, roughness: 0.34 });
-    const lampGlow = new THREE.MeshStandardMaterial({ color: 0xb7eaff, emissive: 0x3aaeff, emissiveIntensity: 1.5 });
+    // Lampadaires urbains photoréalistes GLB, avec textures PBR embarquées.
     for (let z = -90; z <= 90; z += 30) {
       for (const side of [-1, 1]) {
-        const x = side * 11.2;
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 5.2, 8), poleMat);
-        pole.position.set(x, 2.6, z);
-        pole.castShadow = true;
-        scene.add(pole);
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.09, 0.09), poleMat);
-        arm.position.set(x - side * 0.42, 5.12, z);
-        scene.add(arm);
-        const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, 0.3), lampGlow);
-        bulb.position.set(x - side * 0.82, 5.02, z);
-        scene.add(bulb);
+        addRealisticProp(realisticCityProps.ledStreetLight, side * 11.2, z, 2.55, side < 0 ? Math.PI : 0);
       }
     }
     // Marquages routiers : lignes axiales, séparations de voies et flèches directionnelles.
@@ -198,90 +222,26 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       opposite.position.z = 4.7;
       scene.add(opposite);
     }
-    // Bancs et arbres pour donner une échelle humaine aux espaces publics.
-    const treeTrunkMat = new THREE.MeshStandardMaterial({ color: 0x60452f, roughness: 1 });
-    const foliageMat = new THREE.MeshStandardMaterial({ color: 0x1d765b, roughness: 1 });
-    const benchMat = new THREE.MeshStandardMaterial({ color: 0x34485d, roughness: 0.78 });
+    // Bancs publics et palmiers remplacés par des modèles GLB réalistes, textures intégrées.
     for (const z of [-55, -25, 25, 55]) {
       for (const side of [-1, 1]) {
-        const x = side * 12.4;
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.7, 7), treeTrunkMat);
-        trunk.position.set(x, 0.85, z);
-        trunk.castShadow = true;
-        scene.add(trunk);
-        const crown = new THREE.Mesh(new THREE.SphereGeometry(1.05, 9, 7), foliageMat);
-        crown.position.set(x, 2.15, z);
-        crown.castShadow = true;
-        scene.add(crown);
-        const seat = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.14, 0.48), benchMat);
-        seat.position.set(x - side * 1.2, 0.58, z + 2.1);
-        scene.add(seat);
-        const legs = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.52, 0.12), poleMat);
-        legs.position.set(x - side * 1.2, 0.3, z + 2.1);
-        scene.add(legs);
+        addRealisticProp(realisticCityProps.parkBench, side * 11.2, z + 2.1, 0.95, side < 0 ? Math.PI / 2 : -Math.PI / 2);
       }
     }
-
-    // Palmiers tropicaux pour donner à AURA City une identité de grande ville côtière.
-    const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x806044, roughness: 1 });
-    const palmLeafMat = new THREE.MeshStandardMaterial({ color: 0x247c55, roughness: 0.9, side: THREE.DoubleSide });
-    const palmCrownMat = new THREE.MeshStandardMaterial({ color: 0x35a66b, roughness: 0.9 });
     const palmPositions = [
       [-13.4, -82], [13.4, -82], [-13.4, -42], [13.4, -42],
       [-13.4, 42], [13.4, 42], [-13.4, 82], [13.4, 82],
       [-48, -12], [48, 12], [-78, 12], [78, -12]
     ];
     palmPositions.forEach(([x, z]) => {
-      const palm = new THREE.Group();
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.34, 5.2, 9), palmTrunkMat);
-      trunk.position.y = 2.6;
-      trunk.rotation.z = x < 0 ? -0.035 : 0.035;
-      trunk.castShadow = true;
-      palm.add(trunk);
-      const crown = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), palmCrownMat);
-      crown.position.y = 5.15;
-      palm.add(crown);
-      for (let leaf = 0; leaf < 8; leaf++) {
-        const angle = (leaf / 8) * Math.PI * 2;
-        const frond = new THREE.Mesh(new THREE.ConeGeometry(0.2, 3.2, 5, 1), palmLeafMat);
-        frond.position.set(Math.cos(angle) * 1.15, 5.05 - (leaf % 2) * 0.12, Math.sin(angle) * 1.15);
-        frond.rotation.z = -Math.cos(angle) * 0.9;
-        frond.rotation.x = Math.sin(angle) * 0.9;
-        frond.rotation.y = -angle;
-        palm.add(frond);
-      }
-      palm.position.set(x, 0, z);
-      scene.add(palm);
+      addRealisticProp(realisticCityProps.palmTree, x, z, 3.1, x < 0 ? 0.18 : -0.18);
     });
 
     // Skyline remplacée plus bas par des modèles architecturaux GLB réels.
 
-    // Arrêts de bus urbains près du carrefour : abri, banc et panneau lumineux.
-    const shelterMetal = new THREE.MeshStandardMaterial({ color: 0x25394f, metalness: 0.62, roughness: 0.38 });
-    const shelterGlass = new THREE.MeshStandardMaterial({ color: 0x75c9e8, transparent: true, opacity: 0.22, roughness: 0.18 });
-    const stopSignMat = new THREE.MeshStandardMaterial({ color: 0x087bff, emissive: 0x064c9b, emissiveIntensity: 0.45 });
+    // Abribus complet réaliste (structure, vitrages et banc) chargé depuis un GLB CC0.
     for (const z of [-18, 18]) {
-      const x = 10.1;
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.16, 1.8), shelterMetal);
-      roof.position.set(x, 2.55, z);
-      scene.add(roof);
-      for (const offset of [-1.4, 1.4]) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.45, 0.1), shelterMetal);
-        post.position.set(x + offset, 1.25, z);
-        scene.add(post);
-        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.8, 1.55), shelterGlass);
-        panel.position.set(x + offset * 0.92, 1.35, z);
-        scene.add(panel);
-      }
-      const bench = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.14, 0.42), benchMat);
-      bench.position.set(x, 0.62, z);
-      scene.add(bench);
-      const signPost = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 2.2, 7), poleMat);
-      signPost.position.set(x + 2.05, 1.1, z);
-      scene.add(signPost);
-      const signBoard = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.82, 0.12), stopSignMat);
-      signBoard.position.set(x + 2.05, 2.05, z);
-      scene.add(signBoard);
+      addRealisticProp(realisticCityProps.busStop, 10.1, z, 1.25, Math.PI);
     }
 
     // Bornes lumineuses et jardinières pour habiller le terre-plein du carrefour.
