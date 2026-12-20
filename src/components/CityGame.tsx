@@ -1253,6 +1253,81 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       townHallPanel?.classList.toggle('is-open');
     };
     townHallButton?.addEventListener('click', toggleTownHall);
+    let interiorMode: 'home' | 'shop' | null = null;
+    let interiorReturn: THREE.Vector3 | null = null;
+    const homeDoorPosition = new THREE.Vector3(86, 0, 94.5);
+    const shopDoorPosition = new THREE.Vector3(62, 0, 94.5);
+    const homeWardrobePosition = new THREE.Vector3(90.3, 0, 84.25);
+    const shopCounterPosition = new THREE.Vector3(62, 0, 83.6);
+    const clothingPanel = document.getElementById('aura-clothing-panel');
+    const clothingPanelTitle = document.getElementById('aura-clothing-title');
+    const enterInterior = (kind: 'home' | 'shop') => {
+      if (driving) return;
+      interiorReturn = player.position.clone();
+      interiorMode = kind;
+      player.position.set(kind === 'home' ? 86 : 62, 0, 90.8);
+      player.rotation.y = Math.PI;
+    };
+    const leaveInterior = () => {
+      if (!interiorReturn) return;
+      player.position.copy(interiorReturn);
+      interiorReturn = null;
+      interiorMode = null;
+      clothingPanel?.classList.remove('is-open');
+    };
+    const openClothingPanel = (kind: 'home' | 'shop') => {
+      if (!clothingPanel) return;
+      if (clothingPanelTitle) clothingPanelTitle.textContent = kind === 'home' ? 'PENDERIE · TENUES PERSONNELLES' : 'AURA STYLE · BOUTIQUE DE VÊTEMENTS';
+      clothingPanel.classList.add('is-open');
+    };
+    const changeOutfit = async (style: string) => {
+      if (!['streetwear', 'casual', 'elegant'].includes(style)) return;
+      const button = Array.from(clothingPanel?.querySelectorAll<HTMLButtonElement>('[data-outfit]') || []).find(item => item.dataset.outfit === style);
+      if (button) { button.disabled = true; button.textContent = 'CHARGEMENT…'; }
+      const colors: Record<string, { outfitColor: string; shoeColor: string }> = {
+        streetwear: { outfitColor: '#263b58', shoeColor: '#f1f1ed' },
+        casual: { outfitColor: '#547b69', shoeColor: '#d9d4c8' },
+        elegant: { outfitColor: '#252a35', shoeColor: '#b8b8b8' }
+      };
+      try {
+        const nextCharacter = await createAuraCharacter({ ...(appearance || {}), name: username, outfitStyle: style, ...colors[style] });
+        playerMixer?.stopAllAction();
+        if (playerCharacter?.scene?.parent === player) player.remove(playerCharacter.scene);
+        playerCharacter?.dispose();
+        installAraCharacter(player, nextCharacter);
+        currentOutfitStyle = style;
+        try { window.localStorage.setItem('aura-outfit-style', style); } catch { /* choix conservé pendant la session */ }
+      } catch (error) {
+        console.error('AURA outfit change failed', error);
+      } finally {
+        if (button) {
+          button.disabled = false;
+          button.textContent = style === 'streetwear' ? 'STREETWEAR · BLEU' : style === 'casual' ? 'CASUAL · VERT' : 'ÉLÉGANT · NOIR';
+        }
+      }
+    };
+    const closeClothingPanel = () => clothingPanel?.classList.remove('is-open');
+    clothingPanel?.querySelectorAll<HTMLButtonElement>('[data-outfit]').forEach(button => {
+      button.addEventListener('click', () => { void changeOutfit(button.dataset.outfit || 'streetwear'); });
+    });
+    document.getElementById('aura-clothing-close')?.addEventListener('click', closeClothingPanel);
+    const tryInteriorInteraction = () => {
+      if (driving) return false;
+      if (interiorMode === 'home') {
+        if (player.position.distanceTo(homeWardrobePosition) < 4.2) { openClothingPanel('home'); return true; }
+        if (player.position.distanceTo(homeDoorPosition) < 5.2) { leaveInterior(); return true; }
+        return false;
+      }
+      if (interiorMode === 'shop') {
+        if (player.position.distanceTo(shopCounterPosition) < 5) { openClothingPanel('shop'); return true; }
+        if (player.position.distanceTo(shopDoorPosition) < 5.2) { leaveInterior(); return true; }
+        return false;
+      }
+      if (player.position.distanceTo(homeDoorPosition) < 7) { enterInterior('home'); return true; }
+      if (player.position.distanceTo(shopDoorPosition) < 7) { enterInterior('shop'); return true; }
+      return false;
+    };
+
     document.getElementById('aura-townhall-close')?.addEventListener('click', () => townHallPanel?.classList.remove('is-open'));
     const stationPosition = new THREE.Vector3(27, 0, -23);
     const gpsRouteMaterial = new THREE.LineDashedMaterial({ color: 0x20dfff, dashSize: 1.15, gapSize: 0.72, transparent: true, opacity: 0.95 });
