@@ -113,7 +113,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       ledStreetLight: 'https://cdn.mint.gg/owned-artifacts/703e16a74558afc89526d022c382d0874b5f8f32187a87169b01bb7d7943376d',
       parkBench: 'https://cdn.mint.gg/owned-artifacts/66e577eec77b4728d9ff2c4541b14851ace4871dcd577c421290a394c1372821',
       busStop: 'https://cdn.mint.gg/owned-artifacts/135ca8f584c8edbf710d5bb8fcd0940e06cf64cc5926019d4fe48b31e63e1e63',
-      palmTree: 'https://cdn.mint.gg/owned-artifacts/0a2d550bda23727dbfe230ea8859ae7fe8587d850e653f1fe4bcbc9f9b60f25f'
+      palmTree: 'https://cdn.mint.gg/owned-artifacts/0a2d550bda23727dbfe230ea8859ae7fe8587d850e653f1fe4bcbc9f9b60f25f',
+      gasStation: 'https://cdn.mint.gg/owned-artifacts/b038f6909c7d0a9c761937167ff3cd48758f686fc6b5ae8f3b20be8856f6ca85'
     };
 
     // Textures photographiques PBR Poly Haven (CC0) : matériaux scannés, pas de motifs dessinés.
@@ -311,47 +312,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       scene.add(post);
     });
 
-    // Repères urbains : station-service et bâtiment municipal, construits avec géométries partagées.
-    const civicBlue = new THREE.MeshStandardMaterial({ color: 0x9a6246, roughness: 0.78, metalness: 0.04 });
-    const civicGlass = new THREE.MeshStandardMaterial({ color: 0x526b69, emissive: 0x080d0c, emissiveIntensity: 0.04, metalness: 0.12, roughness: 0.32 });
-    const civicWhite = new THREE.MeshStandardMaterial({ color: 0xc9d9e8, roughness: 0.8 });
-    const civicDark = new THREE.MeshStandardMaterial({ color: 0x14283b, roughness: 0.7 });
-    const addBox = (w: number, h: number, d: number, material: THREE.Material, x: number, y: number, z: number) => {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-      mesh.position.set(x, y, z);
-      scene.add(mesh);
-      return mesh;
-    };
-
-    // Petite station-service à proximité de l'axe est : auvent, pompes et boutique vitrée.
-    addBox(15, 0.5, 11, civicDark, 27, 0.25, -28);
-    addBox(8, 3.2, 6, civicWhite, 30, 1.85, -28);
-    addBox(8.2, 0.18, 6.2, civicBlue, 30, 3.55, -28);
-    addBox(0.12, 1.8, 5.7, civicGlass, 25.95, 1.8, -28);
-    addBox(0.12, 1.8, 5.7, civicGlass, 34.05, 1.8, -28);
-    addBox(12, 0.35, 7, civicBlue, 27, 4.1, -28);
-    addBox(12, 0.22, 7, civicDark, 27, 3.82, -28);
-    for (let i = 0; i < 3; i += 1) {
-      const px = 23 + i * 4;
-      addBox(0.85, 1.5, 0.75, civicWhite, px, 0.95, -22.8);
-      addBox(0.62, 0.48, 0.12, civicBlue, px, 1.7, -22.35);
-      addBox(0.12, 0.75, 0.12, civicDark, px + 0.34, 1.0, -22.8);
-    }
-    const fuelSign = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.4, 1.6), civicBlue);
-    fuelSign.position.set(36, 1.3, -28);
-    scene.add(fuelSign);
-
-    // Bâtiment municipal identifiable par son entrée monumentale et son fronton.
-    addBox(13, 7, 9, civicWhite, -29, 3.5, 32);
-    addBox(13.5, 0.35, 9.5, civicBlue, -29, 7.1, 32);
-    addBox(6, 3.8, 0.35, civicGlass, -29, 2.1, 27.35);
-    addBox(2.2, 3.2, 0.55, civicDark, -29, 1.6, 26.95);
-    for (let i = 0; i < 4; i += 1) {
-      const column = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 4.1, 8), civicWhite);
-      column.position.set(-34 + i * 3.3, 2.05, 26.7);
-      scene.add(column);
-    }
-    addBox(7, 0.35, 0.5, civicBlue, -29, 6.0, 26.7);
+    // Station-service remplacée par un vrai modèle GLB réaliste avec textures PBR intégrées.
+    addRealisticProp(realisticCityProps.gasStation, 27, -28, 8);
 
     const buildingColliders: Array<{ minX: number; maxX: number; minZ: number; maxZ: number }> = [];
     // Façades architecturales PBR générées en haute résolution : béton, pierre,
@@ -466,11 +428,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const cityArchitectureLoader = new GLTFLoader();
     // Modèles architecturaux réalistes GLB, textures PBR intégrées, licence CC0.
     const architectureUrls = [
-      'https://cdn.mint.gg/owned-artifacts/45dece1a5ddba598c2d931ff6c5715c9efe5457bd4642381aed5af4e02e15aed', // immeuble urbain
-      'https://cdn.mint.gg/owned-artifacts/7fb990653cda8d88b941cb30e03141b28e8fd1c90cceb10ab01399bfac90972a', // tour résidentielle
-      'https://cdn.mint.gg/owned-artifacts/e01d7a71c3c62bb2fc18bff17a46f7d195cec2bf17cc15c91a57b6727862d0e8', // maison moderne
-      'https://cdn.mint.gg/owned-artifacts/61aef18eefd4e33bc8fcfe9023b1a2b563d922c14047502a864a0b3ed21fe0b7', // maison urbaine
-      'https://cdn.mint.gg/owned-artifacts/8b0a4e08319811a8d17396c0420891046852d7bb605e7078a6977d13385f7ca3' // hôtel
+      'https://cdn.mint.gg/owned-artifacts/45dece1a5ddba598c2d931ff6c5715c9efe5457bd4642381aed5af4e02e15aed', // immeuble urbain réaliste
+      'https://cdn.mint.gg/owned-artifacts/35536cb38fec89f572411ad234812675a5af7ce3b8b6b0b5d7a3993dc7bb48bd', // immeuble résidentiel en brique
+      'https://cdn.mint.gg/owned-artifacts/b294bbcdb08936495831532c20e5e8ac2c2df669aba54d8dca862fe9159e0090', // tour de bureaux en verre
+      'https://cdn.mint.gg/owned-artifacts/6023ae2d514a445951aad8bdb6e796e9c606302a8f38ab305e0a274d6867666a' // immeuble résidentiel moderne
     ];
     const architectureCache = new Map<string, Promise<THREE.Group>>();
     const getArchitecture = (url: string) => {
@@ -492,14 +453,16 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         const sourceSize = new THREE.Vector3();
         sourceBounds.getSize(sourceSize);
         if (sourceSize.x <= 0 || sourceSize.y <= 0 || sourceSize.z <= 0) return;
-        const uniformScale = Math.max(5, Math.min(height, 27)) / sourceSize.y;
+        // Garder les proportions natives des GLB : l'ancien ajustement au petit
+        // rectangle largeur/profondeur écrasait les immeubles et les rendait minuscules.
+        const uniformScale = Math.max(8, Math.min(height, 34)) / sourceSize.y;
         model.scale.setScalar(uniformScale);
         model.updateMatrixWorld(true);
         const scaledBounds = new THREE.Box3().setFromObject(model);
         const scaledSize = new THREE.Vector3();
         scaledBounds.getSize(scaledSize);
-        const footprintScale = Math.min(width / Math.max(scaledSize.x, 0.01), depth / Math.max(scaledSize.z, 0.01), 1.35);
-        model.scale.multiplyScalar(footprintScale);
+        const footprintScale = Math.min(width / Math.max(scaledSize.x, 0.01), depth / Math.max(scaledSize.z, 0.01), 1.2);
+        model.scale.multiplyScalar(Math.max(1, footprintScale));
         model.updateMatrixWorld(true);
         const boundsBeforePosition = new THREE.Box3().setFromObject(model);
         model.position.set(
@@ -522,13 +485,16 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }).catch(error => console.warn('AURA CITY : modèle architectural indisponible', url, error));
     }
 
+    // Mairie : bâtiment municipal français réaliste en pierre, avec clocher et toiture ardoise.
+    loadCityBuilding('https://cdn.mint.gg/owned-artifacts/ea181258a875e15d06a0f78d634c76ad1a37a23938096c94fa1a76762c7a7dee', -29, 32, 14, 14, 10, 0);
+
     // Skyline lointaine : tours et immeubles issus des mêmes vrais modèles GLB.
     for (let i = 0; i < 24; i++) {
       const side = i % 2 === 0 ? -1 : 1;
       const x = side * (104 + (i % 3) * 4);
       const z = -96 + Math.floor(i / 2) * 17;
       const modelIndex = i % 2;
-      loadCityBuilding(architectureUrls[modelIndex], x, z, 10 + (i % 3) * 2, 28 + ((i * 7) % 20), 10 + (i % 2) * 2, (i % 4) * Math.PI / 2);
+      loadCityBuilding(architectureUrls[modelIndex], x, z, 12 + (i % 3) * 2, 22 + ((i * 7) % 12), 11 + (i % 2) * 2, (i % 4) * Math.PI / 2);
     }
 
     for (let x = -5; x <= 5; x++) {
