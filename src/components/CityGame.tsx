@@ -680,15 +680,43 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     // Échangeur autoroutier à plusieurs niveaux, inspiré des grands échangeurs côtiers.
     const freewayMat = new THREE.MeshStandardMaterial({ color: 0x555b5d, roughness: 0.94 });
     const freewayEdgeMat = new THREE.MeshStandardMaterial({ color: 0xb5b7b2, metalness: 0.42, roughness: 0.5 });
-    const freewayDeck = (curve: THREE.Curve<THREE.Vector3>, radius: number, tube: number) => {
-      const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 100, radius, 8, false), freewayMat);
+    const freewayDeck = (curve: THREE.Curve<THREE.Vector3>, _radius: number, _tube: number) => {
+      const segments = 100;
+      const positions: number[] = [];
+      const indices: number[] = [];
+      for (let i = 0; i <= segments; i++) {
+        const t = i / segments;
+        const point = curve.getPoint(t);
+        const tangent = curve.getTangent(t);
+        const side = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
+        for (const offset of [-6.2, 6.2]) {
+          positions.push(point.x + side.x * offset, point.y, point.z + side.z * offset);
+        }
+        if (i < segments) {
+          const a = i * 2;
+          indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+        }
+      }
+      const deckGeometry = new THREE.BufferGeometry();
+      deckGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      deckGeometry.setIndex(indices);
+      deckGeometry.computeVertexNormals();
+      const mesh = new THREE.Mesh(deckGeometry, new THREE.MeshStandardMaterial({ color: 0x555b5d, roughness: 0.94, side: THREE.DoubleSide }));
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       scene.add(mesh);
-      const railCurve = curve;
-      const rail = new THREE.Mesh(new THREE.TubeGeometry(railCurve, 100, 0.13, 6, false), freewayEdgeMat);
-      rail.position.y += 1.05;
-      scene.add(rail);
+      for (const offset of [-6.2, 6.2]) {
+        const railPoints: THREE.Vector3[] = [];
+        for (let i = 0; i <= segments; i++) {
+          const t = i / segments;
+          const point = curve.getPoint(t);
+          const tangent = curve.getTangent(t);
+          const side = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
+          railPoints.push(new THREE.Vector3(point.x + side.x * offset, point.y + 1.05, point.z + side.z * offset));
+        }
+        const rail = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(railPoints), segments, 0.14, 6, false), freewayEdgeMat);
+        scene.add(rail);
+      }
     };
     const rampA = new THREE.CatmullRomCurve3([
       new THREE.Vector3(-172, 7, -142), new THREE.Vector3(-125, 8, -118),
@@ -714,21 +742,12 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       scene.add(column);
     }
 
-    // Silhouette de tours du centre d'affaires face à la baie.
+    // Tours du centre d'affaires chargées depuis les modèles architecturaux GLB texturés.
     for (let i = 0; i < 9; i++) {
       const x = -96 + i * 24;
-      const h = 34 + (i % 4) * 13;
-      const tower = new THREE.Mesh(
-        new THREE.BoxGeometry(13 + (i % 3) * 2, h, 12 + (i % 2) * 3),
-        new THREE.MeshStandardMaterial({ color: i % 2 ? 0x777d7e : 0x8c8173, metalness: 0.48, roughness: 0.38 })
-      );
-      tower.position.set(x, h / 2, -126 - (i % 3) * 9);
-      tower.castShadow = true;
-      tower.receiveShadow = true;
-      scene.add(tower);
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(13 + (i % 3) * 2.1, 0.5, 12 + (i % 2) * 3.1), freewayEdgeMat);
-      roof.position.set(x, h + 0.25, -126 - (i % 3) * 9);
-      scene.add(roof);
+      const z = -126 - (i % 3) * 9;
+      const modelUrl = architectureUrls[i % architectureUrls.length];
+      loadCityBuilding(modelUrl, x, z, 15 + (i % 3) * 2, 34 + (i % 4) * 12, 14, (i % 4) * Math.PI / 2);
     }
 
     // Ambiance de fin d'après-midi : lumière chaude, ciel clair et reflets marins.
