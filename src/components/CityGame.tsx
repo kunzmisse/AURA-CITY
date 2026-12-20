@@ -1622,7 +1622,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         const nearVehicle = !driving && current.distanceTo(vehicle.position) < 18;
         const nearService = !driving && serviceEntrances.some(entry => current.distanceTo(new THREE.Vector3(entry.x, 0, entry.z)) < 9);
         if (driving) toggleVehicle();
-        else if (nearVehicle && nearService) interactionPanel?.classList.add('is-open');
+        else if (nearVehicle && nearService && interactionPanel) interactionPanel.style.display = 'block';
         else if (nearVehicle) toggleVehicle();
         else if (nearService) toggleTownHall();
       }
@@ -1734,7 +1734,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const interactionVehicleButton = document.getElementById('aura-choice-vehicle');
     const interactionServiceButton = document.getElementById('aura-choice-service');
     const interactionCloseButton = document.getElementById('aura-choice-close');
-    const closeInteractionChoice = () => interactionPanel?.classList.remove('is-open');
+    const closeInteractionChoice = () => { if (interactionPanel) interactionPanel.style.display = 'none'; };
     const chooseVehicle = () => { closeInteractionChoice(); toggleVehicle(); };
     const chooseService = () => { closeInteractionChoice(); toggleTownHall(); };
     interactionVehicleButton?.addEventListener('click', chooseVehicle);
