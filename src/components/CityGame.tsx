@@ -233,6 +233,29 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
     }
 
+    // Passages piétons zébrés aux carrefours : peinture mate légèrement surélevée.
+    const crosswalkMat = new THREE.MeshStandardMaterial({ color: 0xe7e5dc, roughness: 0.92, metalness: 0 });
+    const addCrosswalk = (x: number, z: number, acrossX: boolean) => {
+      for (let stripe = -5; stripe <= 5; stripe++) {
+        const bar = new THREE.Mesh(
+          new THREE.BoxGeometry(acrossX ? 1.15 : 0.72, 0.035, acrossX ? 0.72 : 1.15),
+          crosswalkMat
+        );
+        bar.position.set(x + (acrossX ? stripe * 1.65 : 0), 0.092, z + (acrossX ? 0 : stripe * 1.65));
+        bar.receiveShadow = true;
+        scene.add(bar);
+      }
+    };
+    // Les bandes sont placées avant chaque carrefour, sans recouvrir son centre.
+    for (const avenueX of [-75, -25, 25, 75]) {
+      for (const avenueZ of [-75, 75, 150]) {
+        for (const offset of [-12, 12]) {
+          addCrosswalk(avenueX, avenueZ + offset, true);
+          addCrosswalk(avenueX + offset, avenueZ, false);
+        }
+      }
+    }
+
     // Canal paysager et quatre ponts routiers praticables.
     const canalMat = new THREE.MeshStandardMaterial({ color: 0x426f7d, roughness: 0.2, metalness: 0.08 });
     const canal = new THREE.Mesh(new THREE.PlaneGeometry(390, 18), canalMat);
