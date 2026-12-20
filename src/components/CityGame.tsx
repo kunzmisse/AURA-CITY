@@ -1274,19 +1274,21 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       townHallPanel?.classList.toggle('is-open');
     };
     townHallButton?.addEventListener('click', toggleTownHall);
-    let interiorMode: 'home' | 'shop' | null = null;
+    let interiorMode: 'home' | 'shop' | 'apartment' | null = null;
     let interiorReturn: THREE.Vector3 | null = null;
     const homeDoorPosition = new THREE.Vector3(86, 0, 94.5);
     const shopDoorPosition = new THREE.Vector3(62, 0, 94.5);
     const homeWardrobePosition = new THREE.Vector3(90.3, 0, 84.25);
+    const apartmentDoorPosition = new THREE.Vector3(38, 0, 54.5);
+    const apartmentWardrobePosition = new THREE.Vector3(41.3, 0, 45);
     const shopCounterPosition = new THREE.Vector3(62, 0, 83.6);
     const clothingPanel = document.getElementById('aura-clothing-panel');
     const clothingPanelTitle = document.getElementById('aura-clothing-title');
-    const enterInterior = (kind: 'home' | 'shop') => {
+    const enterInterior = (kind: 'home' | 'shop' | 'apartment') => {
       if (driving) return;
       interiorReturn = player.position.clone();
       interiorMode = kind;
-      player.position.set(kind === 'home' ? 86 : 62, 0, 90.8);
+      player.position.set(kind === 'home' ? 86 : kind === 'shop' ? 62 : 38, 0, kind === 'apartment' ? 50.8 : 90.8);
       player.rotation.y = Math.PI;
     };
     const leaveInterior = () => {
@@ -1296,9 +1298,9 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       interiorMode = null;
       if (clothingPanel) { clothingPanel.classList.remove('is-open'); clothingPanel.style.display = 'none'; }
     };
-    const openClothingPanel = (kind: 'home' | 'shop') => {
+    const openClothingPanel = (kind: 'home' | 'shop' | 'apartment') => {
       if (!clothingPanel) return;
-      if (clothingPanelTitle) clothingPanelTitle.textContent = kind === 'home' ? 'PENDERIE · TENUES PERSONNELLES' : 'AURA STYLE · BOUTIQUE DE VÊTEMENTS';
+      if (clothingPanelTitle) clothingPanelTitle.textContent = kind === 'shop' ? 'AURA STYLE · BOUTIQUE DE VÊTEMENTS' : 'PENDERIE · TENUES PERSONNELLES';
       clothingPanel.style.display = 'flex';
       clothingPanel.classList.add('is-open');
     };
@@ -1335,9 +1337,11 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     document.getElementById('aura-clothing-close')?.addEventListener('click', closeClothingPanel);
     const tryInteriorInteraction = () => {
       if (driving) return false;
-      if (interiorMode === 'home') {
-        if (player.position.distanceTo(homeWardrobePosition) < 4.2) { openClothingPanel('home'); return true; }
-        if (player.position.distanceTo(homeDoorPosition) < 5.2) { leaveInterior(); return true; }
+      if (interiorMode === 'home' || interiorMode === 'apartment') {
+        const wardrobe = interiorMode === 'home' ? homeWardrobePosition : apartmentWardrobePosition;
+        const door = interiorMode === 'home' ? homeDoorPosition : apartmentDoorPosition;
+        if (player.position.distanceTo(wardrobe) < 4.2) { openClothingPanel(interiorMode); return true; }
+        if (player.position.distanceTo(door) < 5.2) { leaveInterior(); return true; }
         return false;
       }
       if (interiorMode === 'shop') {
@@ -1347,6 +1351,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       }
       if (player.position.distanceTo(homeDoorPosition) < 7) { enterInterior('home'); return true; }
       if (player.position.distanceTo(shopDoorPosition) < 7) { enterInterior('shop'); return true; }
+      if (player.position.distanceTo(apartmentDoorPosition) < 7) { enterInterior('apartment'); return true; }
       return false;
     };
 
@@ -2549,7 +2554,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           <div className="aura-map-canvas"><div className="aura-map-world" style={{transform: 'scale('+mapZoom+')'}}>
             <div className="aura-map-water"/><div className="aura-map-roads aura-road-v1"/><div className="aura-map-roads aura-road-v2"/><div className="aura-map-roads aura-road-v3"/><div className="aura-map-roads aura-road-h1"/><div className="aura-map-roads aura-road-h2"/><div className="aura-map-roads aura-road-h3"/><div className="aura-map-roads aura-road-diag"/>
             <div className="aura-map-district district-north">QUARTIER NORD</div><div className="aura-map-district district-centre">CENTRE-VILLE</div><div className="aura-map-district district-south">QUARTIER SUD</div>
-            {mapLayers.services && <><button className="aura-map-poi" style={{left:"88.7%",top:"89.6%"}} onClick={() => { setMapDestination("Maison témoin · quartier résidentiel"); setMapDestinationPoint({x:86,z:88,label:"Maison témoin"}); }}>🏠<span>Maison · GPS</span></button><button className="aura-map-poi" style={{left:"77.9%",top:"89.6%"}} onClick={() => { setMapDestination("AURA STYLE · boutique de vêtements"); setMapDestinationPoint({x:62,z:88,label:"AURA STYLE"}); }}>👕<span>Boutique · GPS</span></button><button className="aura-map-poi poi-townhall" style={{left:'36.95%',top:'60.1%'}} onClick={() => { setMapDestination('Mairie · services municipaux'); setMapDestinationPoint({x:-29,z:22.5,label:'Mairie'}); }}>🏛️<span>Mairie · GPS</span></button><button className="aura-map-poi poi-fuel" style={{left:'62.15%',top:'39.65%'}} onClick={() => { setMapDestination('Station-service · faire le plein'); setMapDestinationPoint({x:27,z:-23,label:'Station-service'}); }}>⛽<span>Station · GPS</span></button></>}
+            {mapLayers.services && <><button className="aura-map-poi" style={{left:'67.1%',top:'71.6%'}} onClick={() => { setMapDestination('Appartement témoin · quartier résidentiel'); setMapDestinationPoint({x:38,z:48,label:'Appartement témoin'}); }}>🏢<span>Appartement · GPS</span></button><button className="aura-map-poi" style={{left:"88.7%",top:"89.6%"}} onClick={() => { setMapDestination("Maison témoin · quartier résidentiel"); setMapDestinationPoint({x:86,z:88,label:"Maison témoin"}); }}>🏠<span>Maison · GPS</span></button><button className="aura-map-poi" style={{left:"77.9%",top:"89.6%"}} onClick={() => { setMapDestination("AURA STYLE · boutique de vêtements"); setMapDestinationPoint({x:62,z:88,label:"AURA STYLE"}); }}>👕<span>Boutique · GPS</span></button><button className="aura-map-poi poi-townhall" style={{left:'36.95%',top:'60.1%'}} onClick={() => { setMapDestination('Mairie · services municipaux'); setMapDestinationPoint({x:-29,z:22.5,label:'Mairie'}); }}>🏛️<span>Mairie · GPS</span></button><button className="aura-map-poi poi-fuel" style={{left:'62.15%',top:'39.65%'}} onClick={() => { setMapDestination('Station-service · faire le plein'); setMapDestinationPoint({x:27,z:-23,label:'Station-service'}); }}>⛽<span>Station · GPS</span></button></>}
             {mapLayers.transport && <button className="aura-map-poi poi-garage" style={{left:'51.35%',top:'58.1%'}} onClick={() => { setMapDestination('Garage · véhicules'); setMapDestinationPoint({x:3,z:18,label:'Garage'}); }}>🚘<span>Garage · GPS</span></button>}
             {mapLayers.repere && <button className="aura-map-poi poi-centre" style={{left:'50%',top:'50%'}} onClick={() => { setMapDestination('Place centrale'); setMapDestinationPoint({x:0,z:0,label:'Place centrale'}); }}>📍<span>Place centrale · GPS</span></button>}
             {mapDestinationPoint && <svg className="aura-map-route" style={{position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none',zIndex:4}} viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Itinéraire GPS"><polyline id="aura-map-route-line" points={`${50 + mapDestinationPoint.x * 0.45},${50 + mapDestinationPoint.z * 0.45} 50,${50 + mapDestinationPoint.z * 0.45} 50,50`} fill="none" stroke="#38d9ff" strokeWidth="0.8" strokeDasharray="2 1.2" vectorEffect="non-scaling-stroke"/><circle cx={50 + mapDestinationPoint.x * 0.45} cy={50 + mapDestinationPoint.z * 0.45} r="1.7" fill="#38d9ff"/></svg>}
