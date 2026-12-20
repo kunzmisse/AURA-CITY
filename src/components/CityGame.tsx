@@ -1066,7 +1066,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         vehicle.scale.set(1, 1, 1);
         remoteVehicles.forEach((remoteVehicle) => {
           remoteVehicle.clear();
-          remoteVehicle.add(vehicle.clone(true));
+          remoteVehicle.add(cloneVehicleVisual());
         });
       } catch (error) {
         console.warn('AURA RP : impossible de charger le modèle 3D du véhicule', url, error);
@@ -1250,6 +1250,13 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     let room: any = null;
     const remotePlayers = new Map<string, THREE.Group>();
     const remoteVehicles = new Map<string, THREE.Group>();
+    const cloneVehicleVisual = () => {
+      const clone = vehicle.clone(true);
+      clone.position.set(0, 0, 0);
+      clone.rotation.set(0, 0, 0);
+      clone.scale.set(1, 1, 1);
+      return clone;
+    };
     type AraAnimator = { character: any; mixer: THREE.AnimationMixer; locomotion: any; speed: number };
     let playerCharacter: any = null;
     let playerMixer: THREE.AnimationMixer | null = null;
@@ -1563,7 +1570,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         remotePlayers.set(sessionId, avatar);
         const remoteVehicle = new THREE.Group();
         remoteVehicle.visible = false;
-        remoteVehicle.add(vehicle.clone(true));
+        remoteVehicle.add(cloneVehicleVisual());
         scene.add(remoteVehicle);
         remoteVehicles.set(sessionId, remoteVehicle);
         const applyRemoteState = () => {
