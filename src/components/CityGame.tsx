@@ -1064,6 +1064,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         vehicle.clear();
         vehicle.add(model);
         vehicle.scale.set(1, 1, 1);
+        remoteVehicles.forEach((remoteVehicle) => {
+          remoteVehicle.clear();
+          remoteVehicle.add(vehicle.clone(true));
+        });
       } catch (error) {
         console.warn('AURA RP : impossible de charger le modèle 3D du véhicule', url, error);
       }
@@ -1245,6 +1249,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const keys: Record<string, boolean> = {};
     let room: any = null;
     const remotePlayers = new Map<string, THREE.Group>();
+    const remoteVehicles = new Map<string, THREE.Group>();
     type AraAnimator = { character: any; mixer: THREE.AnimationMixer; locomotion: any; speed: number };
     let playerCharacter: any = null;
     let playerMixer: THREE.AnimationMixer | null = null;
@@ -1556,11 +1561,21 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         avatar.add(nameTag);
         scene.add(avatar);
         remotePlayers.set(sessionId, avatar);
+        const remoteVehicle = new THREE.Group();
+        remoteVehicle.visible = false;
+        remoteVehicle.add(vehicle.clone(true));
+        scene.add(remoteVehicle);
+        remoteVehicles.set(sessionId, remoteVehicle);
         const applyRemoteState = () => {
+          const remoteDriving = Boolean(remote.driving);
+          avatar.visible = !remoteDriving;
           avatar.position.set(remote.x, remote.y || 0, remote.z);
           avatar.rotation.y = remote.rotation;
+          remoteVehicle.visible = remoteDriving;
+          remoteVehicle.position.set(Number(remote.vehicleX) || 0, 0, Number(remote.vehicleZ) || 0);
+          remoteVehicle.rotation.y = Number(remote.vehicleRotation) || 0;
           const remoteAnimator = remoteAnimators.get(sessionId);
-          if (remoteAnimator) remoteAnimator.speed = remote.running ? 3.5 : remote.moving ? 1.3 : 0;
+          if (remoteAnimator) remoteAnimator.speed = remoteDriving ? 0 : remote.running ? 3.5 : remote.moving ? 1.3 : 0;
         };
         createAuraCharacter({
           gender: remote.gender === 'female' ? 'female' : 'male',
@@ -1587,6 +1602,12 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       stateCallbacks(joined.state).players.onRemove((_remote: any, sessionId: string) => {
         closeVoicePeer(sessionId, true);
         pendingVoiceCandidates.delete(sessionId);
+        const remoteVehicle = remoteVehicles.get(sessionId);
+        if (remoteVehicle) {
+          scene.remove(remoteVehicle);
+          remoteVehicle.clear();
+          remoteVehicles.delete(sessionId);
+        }
         const avatar = remotePlayers.get(sessionId);
         if (avatar) {
           scene.remove(avatar);
@@ -2175,7 +2196,9 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         lastNetworkUpdate = performance.now();
         room.send('move', {
           x: player.position.x, z: player.position.z,
-          rotation: player.rotation.y, moving: direction.lengthSq() > 0, running: sprinting
+          rotation: player.rotation.y, moving: !driving && direction.lengthSq() > 0, running: !driving && sprinting,
+          driving, vehicleX: vehicle.position.x, vehicleZ: vehicle.position.z,
+          vehicleRotation: vehicle.rotation.y, vehicleModel: selectedVehicleIndex
         });
       }
       if (room && performance.now() - lastVoiceSync > 500) { lastVoiceSync = performance.now(); syncVoicePeers(); }
