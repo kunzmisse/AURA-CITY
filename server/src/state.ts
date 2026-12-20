@@ -9,6 +9,11 @@ export class PlayerState extends Schema {
   @type("number") rotation = 0;
   @type("boolean") moving = false;
   @type("boolean") running = false;
+  @type("boolean") driving = false;
+  @type("number") vehicleX = 3;
+  @type("number") vehicleZ = 3;
+  @type("number") vehicleRotation = 0;
+  @type("number") vehicleModel = 0;
   @type("string") gender = "male";
   @type("number") age = 25;
   @type("string") vehicleId = "";
