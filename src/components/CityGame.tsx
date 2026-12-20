@@ -2508,7 +2508,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       // Affichage permanent en journée : évite le ciel et la ville presque noirs.
       const daylight = 1;
       skyDome.position.copy(camera.position);
-      scene.background.copy(dayNightSky.lerpColors(skyNight, skyDay, daylight));
+      // Le dôme atmosphérique dessine le ciel ; le fond uni sert uniquement de secours.
       if (scene.fog instanceof THREE.Fog) scene.fog.color.copy(dayNightFog.lerpColors(fogNight, fogDay, daylight));
       hemi.intensity = THREE.MathUtils.lerp(0.38, 1.65, daylight);
       sun.intensity = THREE.MathUtils.lerp(0.18, 3.4, daylight);
