@@ -2779,7 +2779,12 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       let safeDistance = desiredDistance;
       const mountainHit = cameraRaycaster.intersectObject(mountains, false)[0];
       if (mountainHit) safeDistance = Math.min(safeDistance, Math.max(1.25, mountainHit.distance - 0.45));
+      const rayMinX = Math.min(cameraOrigin.x, target.x), rayMaxX = Math.max(cameraOrigin.x, target.x);
+      const rayMinZ = Math.min(cameraOrigin.z, target.z), rayMaxZ = Math.max(cameraOrigin.z, target.z);
       for (const box of buildingColliders) {
+        // Filtre spatial avant le raycast : la majorité des bâtiments éloignés
+        // ne sont jamais testés à chaque image.
+        if (box.maxX < rayMinX || box.minX > rayMaxX || box.maxZ < rayMinZ || box.minZ > rayMaxZ) continue;
         const hit = cameraRaycaster.ray.intersectBox(new THREE.Box3(
           new THREE.Vector3(box.minX, -2, box.minZ), new THREE.Vector3(box.maxX, 100, box.maxZ)
         ), new THREE.Vector3());
