@@ -317,6 +317,43 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     addSidewalk(3.2, 390, 16.2, 0);
     addSidewalk(390, 3.0, 0, -14.0);
     addSidewalk(390, 3.0, 0, 14.0);
+    // Trottoirs continus dans les nouveaux quartiers, de part et d'autre des avenues.
+    for (const avenueX of [-75, -25, 25, 75]) {
+      addSidewalk(2.4, 390, avenueX - 11.2, 0);
+      addSidewalk(2.4, 390, avenueX + 11.2, 0);
+    }
+    for (const avenueZ of [-75, 75, 150]) {
+      addSidewalk(390, 2.4, 0, avenueZ - 11.2);
+      addSidewalk(390, 2.4, 0, avenueZ + 11.2);
+    }
+
+    // Feux tricolores de carrefour : poteaux métalliques et optiques colorées.
+    const signalPoleMat = new THREE.MeshStandardMaterial({ color: 0x343b3e, metalness: 0.72, roughness: 0.42 });
+    const signalCaseMat = new THREE.MeshStandardMaterial({ color: 0x202629, metalness: 0.38, roughness: 0.55 });
+    const signalLensMats = [
+      new THREE.MeshStandardMaterial({ color: 0x5c1717, emissive: 0x7d1010, emissiveIntensity: 0.22, roughness: 0.3 }),
+      new THREE.MeshStandardMaterial({ color: 0x69501a, emissive: 0x8b6810, emissiveIntensity: 0.18, roughness: 0.3 }),
+      new THREE.MeshStandardMaterial({ color: 0x174d2d, emissive: 0x0b5b2b, emissiveIntensity: 0.2, roughness: 0.3 })
+    ];
+    const addTrafficSignal = (x: number, z: number, faceX: number, faceZ: number) => {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 4.7, 10), signalPoleMat);
+      pole.position.set(x, 2.35, z); pole.castShadow = true; scene.add(pole);
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(0.58, 1.5, 0.48), signalCaseMat);
+      housing.position.set(x + faceX * 0.28, 4.05, z + faceZ * 0.28);
+      housing.castShadow = true; scene.add(housing);
+      for (let i = 0; i < 3; i++) {
+        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.16, 16), signalLensMats[i]);
+        lens.position.set(x + faceX * 0.535, 4.53 - i * 0.48, z + faceZ * 0.535);
+        lens.rotation.y = faceX === 0 ? 0 : faceX > 0 ? Math.PI / 2 : -Math.PI / 2;
+        scene.add(lens);
+      }
+    };
+    for (const avenueX of [-75, -25, 25, 75]) {
+      for (const avenueZ of [-75, 75, 150]) {
+        addTrafficSignal(avenueX - 12.4, avenueZ - 12.4, 1, 1);
+        addTrafficSignal(avenueX + 12.4, avenueZ + 12.4, -1, -1);
+      }
+    }
 
     // Lampadaires urbains photoréalistes GLB, avec textures PBR embarquées.
     for (let z = -90; z <= 90; z += 30) {
