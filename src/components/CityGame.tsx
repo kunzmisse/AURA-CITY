@@ -1450,7 +1450,6 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       const center = bounds.getCenter(new THREE.Vector3());
       model.position.set(-center.x, -bounds.min.y, -center.z);
       model.traverse(object => {
-        if (/wheel|tyre|tire|roue/i.test(object.name)) wheelGroups.push(object);
         if (object instanceof THREE.Mesh) {
           object.castShadow = true;
           object.receiveShadow = true;
@@ -1473,7 +1472,15 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         if (version !== vehicleLoadVersion) return;
         vehicle.clear();
         wheelGroups.length = 0;
-        model.traverse(object => { if (/wheel|tyre|tire|roue/i.test(object.name)) wheelGroups.push(object); });
+        frontWheelGroups.length = 0;
+        model.updateMatrixWorld(true);
+        model.traverse(object => {
+          if (!/wheel|tyre|tire|roue/i.test(object.name)) return;
+          wheelGroups.push(object);
+          const wheelPosition = object.getWorldPosition(new THREE.Vector3());
+          // Le véhicule avance vers +Z : les roues avant sont celles situées de ce côté.
+          if (wheelPosition.z > 0) frontWheelGroups.push(object as THREE.Group);
+        });
         vehicle.add(model);
         vehicle.scale.set(1, 1, 1);
       } catch (error) {
@@ -1521,11 +1528,11 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       const mission = missionResult.data;
       const wallet = walletResult.data;
       const destinations: Record<string, { x: number; z: number; label: string }> = {
-        delivery: { x: 27, z: -23, label: 'Station-service · quartier sud' },
-        taxi: { x: -29, z: 22.5, label: 'Mairie · centre-ville' },
-        mechanic: { x: 27, z: -23, label: 'Station-service · quartier sud' },
-        medic: { x: -29, z: 22.5, label: 'Mairie · centre-ville' },
-        police: { x: 0, z: 0, label: 'Place centrale' }
+        delivery: { x: 27, z: -23, label: 'Station-service · livraison à déposer' },
+        taxi: { x: -29, z: 22.5, label: 'Mairie · prise en charge du client' },
+        mechanic: { x: 3, z: 18, label: 'Garage municipal · assistance' },
+        medic: { x: -24, z: -18, label: 'Centre de services · intervention' },
+        police: { x: 0, z: 0, label: 'Place centrale · patrouille' }
       };
       missionTarget = mission ? destinations[mission.job_code] ?? destinations.police : null;
       missionReached = false;
