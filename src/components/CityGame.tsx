@@ -33,8 +33,9 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const camera = new THREE.PerspectiveCamera(65, host.clientWidth / host.clientHeight, 0.1, 3000);
     camera.position.set(0, 5, 9);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    // Limite la charge GPU et la chauffe sur les ordinateurs portables et mobiles.
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(host.clientWidth, host.clientHeight);
     renderer.domElement.style.touchAction = 'none';
     renderer.domElement.style.background = '#9ba9b2';
@@ -69,6 +70,14 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     const sun = new THREE.DirectionalLight(0xffe3bd, 3.1);
     sun.position.set(-25, 48, 20);
     sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 260;
+    sun.shadow.camera.left = -150;
+    sun.shadow.camera.right = 150;
+    sun.shadow.camera.top = 150;
+    sun.shadow.camera.bottom = -150;
+    sun.shadow.bias = -0.00018;
     scene.add(sun);
     const dayNightSky = new THREE.Color();
     const dayNightFog = new THREE.Color();
@@ -649,8 +658,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         });
         const bounds = new THREE.Box3().setFromObject(model);
         buildingColliders.push({
-          minX: bounds.min.x - 0.65, maxX: bounds.max.x + 0.65,
-          minZ: bounds.min.z - 0.65, maxZ: bounds.max.z + 0.65
+          minX: bounds.min.x - 0.2, maxX: bounds.max.x + 0.2,
+          minZ: bounds.min.z - 0.2, maxZ: bounds.max.z + 0.2
         });
         scene.add(model);
       }).catch(error => console.warn('AURA CITY : modèle architectural indisponible', url, error));
@@ -1060,8 +1069,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           }
         });
         buildingColliders.push({
-          minX: bounds.min.x - 0.8, maxX: bounds.max.x + 0.8,
-          minZ: bounds.min.z - 0.8, maxZ: bounds.max.z + 0.8
+          minX: bounds.min.x - 0.25, maxX: bounds.max.x + 0.25,
+          minZ: bounds.min.z - 0.25, maxZ: bounds.max.z + 0.25
         });
         scene.add(landmark);
       }).catch(error => console.warn('AURA CITY : modèle architectural indisponible', url, error));
@@ -1873,6 +1882,28 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       console.error('AURA realistic human character could not be generated; keeping the temporary fallback avatar.', error);
     });
     const chatLog = document.getElementById('aura-chat-log');
+    const chatBubbles = new Map<string, { sprite: THREE.Sprite; timer: number }>();
+    const showPlayerChatBubble = (speaker: string, message: string) => {
+      const target = speaker === username ? player : Array.from(remotePlayers.values()).find(avatar => avatar.userData.username === speaker);
+      if (!target) return;
+      const key = speaker;
+      const previous = chatBubbles.get(key);
+      if (previous) { window.clearTimeout(previous.timer); target.remove(previous.sprite); previous.sprite.material.map?.dispose(); previous.sprite.material.dispose(); }
+      const canvas = document.createElement('canvas'); canvas.width = 640; canvas.height = 160;
+      const context = canvas.getContext('2d');
+      if (context) {
+        context.fillStyle = 'rgba(7,18,30,0.94)'; context.beginPath(); context.roundRect(12, 12, 616, 128, 28); context.fill();
+        context.strokeStyle = '#70cfff'; context.lineWidth = 5; context.stroke();
+        context.fillStyle = '#ffffff'; context.font = 'bold 34px Arial'; context.textAlign = 'center';
+        const cleanMessage = message.replace(/[\\r\\n]+/g, ' ').slice(0, 62);
+        context.fillText(cleanMessage, 320, 88, 570);
+      }
+      const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
+      const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: true, depthWrite: false });
+      const sprite = new THREE.Sprite(material); sprite.scale.set(3.2, 0.8, 1); sprite.position.set(0, 3.35, 0); target.add(sprite);
+      const timer = window.setTimeout(() => { target.remove(sprite); texture.dispose(); material.dispose(); chatBubbles.delete(key); }, 4200);
+      chatBubbles.set(key, { sprite, timer });
+    };
     const chatInput = document.getElementById('aura-chat-input') as HTMLInputElement | null;
     const chatSend = document.getElementById('aura-chat-send');
     const addChatLine = (label: string, text: string, system = false) => {
@@ -2012,7 +2043,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       cleanupVoice = () => { voiceButton?.removeEventListener('click', startTalking); voicePeers.forEach((_peer, id) => closeVoicePeer(id)); localVoiceStream?.getTracks().forEach(track => track.stop()); };
       setNetworkStatus(`Connecté · ${joined.state.players.size} joueur(s)`);
       joined.onMessage('chat', (message: { username?: string; text?: string }) => {
-        addChatLine(message.username || 'Joueur', message.text || '');
+        const speaker = message.username || 'Joueur';
+        const content = (message.text || '').slice(0, 180);
+        addChatLine(speaker, content);
+        showPlayerChatBubble(speaker, content);
       });
       joined.onMessage('system', (message: { text?: string }) => {
         addChatLine('AURA CITY', message.text || '', true);
@@ -2021,6 +2055,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         if (sessionId === joined.sessionId || remotePlayers.has(sessionId)) return;
         // Un avatar visible immédiatement, même si le modèle détaillé charge lentement.
         const avatar = new THREE.Group();
+        avatar.userData.username = String(remote.username || 'Joueur');
         const fallbackBody = new THREE.Mesh(
           new THREE.CapsuleGeometry(0.32, 0.82, 4, 8),
           new THREE.MeshStandardMaterial({
@@ -2051,7 +2086,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           nameContext.textAlign = 'center'; nameContext.fillText(String(remote.username || 'Joueur').slice(0, 22), 256, 60);
         }
         const nameTexture = new THREE.CanvasTexture(nameCanvas);
-        const nameTag = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTexture, transparent: true, depthTest: false }));
+        const nameTag = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTexture, transparent: true, depthTest: true, depthWrite: false }));
         nameTag.scale.set(2.4, 0.45, 1); nameTag.position.set(0, 2.65, 0);
         avatar.add(nameTag);
         scene.add(avatar);
@@ -2734,6 +2769,26 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         cameraFocus.y + (aiming && !driving ? 1.55 : cameraSettings.height) + cameraPitch,
         cameraFocus.z + Math.cos(cameraYaw) * cameraDistance - Math.sin(cameraYaw) * shoulder
       );
+      // Empêche la caméra de traverser les façades et le relief : on raccourcit
+      // sa distance dès qu'un obstacle statique coupe le segment joueur-caméra.
+      const cameraOrigin = new THREE.Vector3(cameraFocus.x, cameraFocus.y + (driving ? 1.05 : 1.3), cameraFocus.z);
+      const cameraRay = new THREE.Vector3().subVectors(target, cameraOrigin);
+      const desiredDistance = cameraRay.length();
+      cameraRay.normalize();
+      const cameraRaycaster = new THREE.Raycaster(cameraOrigin, cameraRay, 0.25, desiredDistance);
+      let safeDistance = desiredDistance;
+      const mountainHit = cameraRaycaster.intersectObject(mountains, false)[0];
+      if (mountainHit) safeDistance = Math.min(safeDistance, Math.max(1.25, mountainHit.distance - 0.45));
+      for (const box of buildingColliders) {
+        const hit = cameraRaycaster.ray.intersectBox(new THREE.Box3(
+          new THREE.Vector3(box.minX, -2, box.minZ), new THREE.Vector3(box.maxX, 100, box.maxZ)
+        ), new THREE.Vector3());
+        if (hit) {
+          const distance = hit.distanceTo(cameraOrigin);
+          if (distance > 0.25) safeDistance = Math.min(safeDistance, Math.max(1.25, distance - 0.45));
+        }
+      }
+      if (safeDistance < desiredDistance) target.copy(cameraOrigin).addScaledVector(cameraRay, safeDistance);
       camera.position.lerp(target, 1 - Math.pow(0.001, delta));
       camera.lookAt(cameraFocus.x + Math.sin(cameraYaw) * 0.35, driving ? 1.05 : (aiming ? 1.42 : 1.3), cameraFocus.z + Math.cos(cameraYaw) * 0.35);
       if (weaponUpperArmBone && weaponForearmBone) {
@@ -2822,6 +2877,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         }
       });
       cleanupVoice();
+      chatBubbles.forEach(({ sprite, timer }) => { window.clearTimeout(timer); sprite.parent?.remove(sprite); sprite.material.map?.dispose(); sprite.material.dispose(); });
+      chatBubbles.clear();
       room?.leave();
       remotePlayers.forEach(avatar => {
         scene.remove(avatar);
