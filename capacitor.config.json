@@ -1,0 +1,6 @@
+{
+  "appId": "com.nebulastudio.auracity",
+  "appName": "AURA CITY",
+  "webDir": "dist",
+  "server": { "androidScheme": "https" }
+}
