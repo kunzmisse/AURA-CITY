@@ -1016,8 +1016,8 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
 
 
     // Squares paysagers pour casser les blocs minéraux et donner des respirations aux quartiers.
-    const parkGrassMat = new THREE.MeshStandardMaterial({ color: 0x527a50, roughness: 1 });
-    const parkPathMat = new THREE.MeshStandardMaterial({ color: 0xb7ad98, roughness: 1 });
+    const plazaGrassMat = new THREE.MeshStandardMaterial({ color: 0x527a50, roughness: 1 });
+    const plazaPathMat = new THREE.MeshStandardMaterial({ color: 0xb7ad98, roughness: 1 });
     const parkTrunkMat = new THREE.MeshStandardMaterial({ color: 0x72513a, roughness: 1 });
     const parkLeafMats = [
       new THREE.MeshStandardMaterial({ color: 0x47734c, roughness: 1 }),
@@ -1025,12 +1025,12 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       new THREE.MeshStandardMaterial({ color: 0x3f6650, roughness: 1 })
     ];
     const addCityPark = (cx: number, cz: number, size = 22) => {
-      const lawn = new THREE.Mesh(new THREE.PlaneGeometry(size, size), parkGrassMat);
+      const lawn = new THREE.Mesh(new THREE.PlaneGeometry(size, size), plazaGrassMat);
       lawn.rotation.x = -Math.PI / 2;
       lawn.position.set(cx, 0.035, cz);
       lawn.receiveShadow = true;
       scene.add(lawn);
-      const path = new THREE.Mesh(new THREE.PlaneGeometry(size * 0.13, size * 0.92), parkPathMat);
+      const path = new THREE.Mesh(new THREE.PlaneGeometry(size * 0.13, size * 0.92), plazaPathMat);
       path.rotation.x = -Math.PI / 2;
       path.position.set(cx, 0.055, cz);
       scene.add(path);
