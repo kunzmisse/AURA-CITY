@@ -1746,6 +1746,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     let room: any = null;
     const remotePlayers = new Map<string, THREE.Group>();
     const remoteVehicles = new Map<string, THREE.Group>();
+    let remoteReconcileTimer: number | null = null;
     const remoteVehicleModelIndices = new Map<string, number>();
     const remoteVehicleLoadVersions = new Map<string, number>();
     const cloneVehicleVisual = () => {
@@ -1945,6 +1946,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       room = joined;
       const stateCallbacks = getStateCallbacks(joined);
       joined.onLeave((code: number) => {
+        if (remoteReconcileTimer !== null) {
+          window.clearInterval(remoteReconcileTimer);
+          remoteReconcileTimer = null;
+        }
         setNetworkStatus(`Déconnecté du monde · code ${code}`);
         cleanupVoice();
       });
@@ -2143,9 +2148,19 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         stateCallbacks(remote).onChange(applyRemoteState);
         setNetworkStatus(`Connecté · ${joined.state.players.size} joueur(s)`);
       };
-      stateCallbacks(joined.state).players.onAdd(addRemotePlayer);
-      // Les joueurs déjà présents peuvent être inclus dans l'état initial reçu avant l'inscription du callback.
+      // Enregistre d'abord les événements, puis réconcilie périodiquement la MapSchema.
+      // Cela couvre les joueurs déjà présents à l'arrivée et les notifications onAdd
+      // éventuellement manquées pendant la synchronisation initiale du schéma.
+      stateCallbacks(joined.state).players.onAdd((remote: any, sessionId: string) => {
+        addRemotePlayer(remote, sessionId);
+      });
       joined.state.players.forEach((remote: any, sessionId: string) => addRemotePlayer(remote, sessionId));
+      remoteReconcileTimer = window.setInterval(() => {
+        if (!room || room !== joined) return;
+        joined.state.players.forEach((remote: any, sessionId: string) => {
+          if (!remotePlayers.has(sessionId)) addRemotePlayer(remote, sessionId);
+        });
+      }, 750);
       stateCallbacks(joined.state).players.onRemove((_remote: any, sessionId: string) => {
         closeVoicePeer(sessionId, true);
         pendingVoiceCandidates.delete(sessionId);
@@ -2889,6 +2904,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         }
       });
       cleanupVoice();
+      if (remoteReconcileTimer !== null) {
+        window.clearInterval(remoteReconcileTimer);
+        remoteReconcileTimer = null;
+      }
       chatBubbles.forEach(({ sprite, timer }) => { window.clearTimeout(timer); sprite.parent?.remove(sprite); sprite.material.map?.dispose(); sprite.material.dispose(); });
       chatBubbles.clear();
       room?.leave();
