@@ -2105,16 +2105,53 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         remotePlayers.set(sessionId, avatar);
         const remoteVehicle = new THREE.Group();
         remoteVehicle.visible = false;
+        // Modèle de secours immédiat : la voiture reste visible même si le GLB tarde ou échoue.
+        const fallbackCarBody = new THREE.Mesh(
+          new THREE.BoxGeometry(1.9, 0.62, 3.7),
+          new THREE.MeshStandardMaterial({ color: 0x2876b8, roughness: 0.48, metalness: 0.35 })
+        );
+        fallbackCarBody.position.y = 0.72;
+        fallbackCarBody.castShadow = true;
+        remoteVehicle.add(fallbackCarBody);
+        const fallbackCarCabin = new THREE.Mesh(
+          new THREE.BoxGeometry(1.48, 0.62, 1.72),
+          new THREE.MeshStandardMaterial({ color: 0x182b3b, roughness: 0.32, metalness: 0.18 })
+        );
+        fallbackCarCabin.position.set(0, 1.27, -0.12);
+        remoteVehicle.add(fallbackCarCabin);
+        const fallbackWheelMaterial = new THREE.MeshStandardMaterial({ color: 0x15191e, roughness: 0.9 });
+        for (const x of [-0.98, 0.98]) for (const z of [-1.18, 1.18]) {
+          const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.2, 12), fallbackWheelMaterial);
+          wheel.rotation.z = Math.PI / 2;
+          wheel.position.set(x, 0.38, z);
+          remoteVehicle.add(wheel);
+        }
+        remoteVehicle.userData.targetPosition = new THREE.Vector3();
+        remoteVehicle.userData.targetRotation = 0;
         scene.add(remoteVehicle);
         remoteVehicles.set(sessionId, remoteVehicle);
         const applyRemoteState = () => {
           const remoteDriving = Boolean(remote.driving);
           avatar.visible = !remoteDriving;
-          avatar.position.set(remote.x, remote.y || 0, remote.z);
-          avatar.rotation.y = remote.rotation;
+          avatar.userData.targetPosition = new THREE.Vector3(
+            Number(remote.x) || 0, Number(remote.y) || 0, Number(remote.z) || 0
+          );
+          avatar.userData.targetRotation = Number(remote.rotation) || 0;
           remoteVehicle.visible = remoteDriving;
-          remoteVehicle.position.set(Number(remote.vehicleX) || 0, 0, Number(remote.vehicleZ) || 0);
-          remoteVehicle.rotation.y = Number(remote.vehicleRotation) || 0;
+          remoteVehicle.userData.targetPosition = new THREE.Vector3(
+            Number(remote.vehicleX) || 0, 0, Number(remote.vehicleZ) || 0
+          );
+          remoteVehicle.userData.targetRotation = Number(remote.vehicleRotation) || 0;
+          if (!avatar.userData.hasNetworkPosition) {
+            avatar.position.copy(avatar.userData.targetPosition);
+            avatar.rotation.y = avatar.userData.targetRotation;
+            avatar.userData.hasNetworkPosition = true;
+          }
+          if (!remoteVehicle.userData.hasNetworkPosition) {
+            remoteVehicle.position.copy(remoteVehicle.userData.targetPosition);
+            remoteVehicle.rotation.y = remoteVehicle.userData.targetRotation;
+            remoteVehicle.userData.hasNetworkPosition = true;
+          }
           const requestedModel = THREE.MathUtils.clamp(Math.trunc(Number(remote.vehicleModel) || 0), 0, vehicleModelUrls.length - 1);
           if (remoteVehicleModelIndices.get(sessionId) !== requestedModel) {
             remoteVehicleModelIndices.set(sessionId, requestedModel);
@@ -2704,6 +2741,26 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         animator.locomotion.speed = animator.speed;
         animator.mixer.update(delta);
         animator.character.update(delta);
+      });
+      // Interpolation locale des entités distantes : mouvements fluides entre deux paquets réseau.
+      const networkBlend = 1 - Math.exp(-14 * delta);
+      remotePlayers.forEach(avatar => {
+        const target = avatar.userData.targetPosition as THREE.Vector3 | undefined;
+        if (target) {
+          avatar.position.lerp(target, networkBlend);
+          const targetRotation = Number(avatar.userData.targetRotation) || 0;
+          const angleDelta = Math.atan2(Math.sin(targetRotation - avatar.rotation.y), Math.cos(targetRotation - avatar.rotation.y));
+          avatar.rotation.y += angleDelta * networkBlend;
+        }
+      });
+      remoteVehicles.forEach(remoteVehicle => {
+        const target = remoteVehicle.userData.targetPosition as THREE.Vector3 | undefined;
+        if (target) {
+          remoteVehicle.position.lerp(target, networkBlend);
+          const targetRotation = Number(remoteVehicle.userData.targetRotation) || 0;
+          const angleDelta = Math.atan2(Math.sin(targetRotation - remoteVehicle.rotation.y), Math.cos(targetRotation - remoteVehicle.rotation.y));
+          remoteVehicle.rotation.y += angleDelta * networkBlend;
+        }
       });
       const gaitSpeed = sprinting ? 13 : 9;
       const gait = clock.elapsedTime * gaitSpeed;
