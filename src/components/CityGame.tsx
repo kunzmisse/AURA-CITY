@@ -1461,6 +1461,65 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           });
         }
       });
+      // Finition automobile complémentaire : optiques, calandre et rétroviseurs.
+      // Les accessoires sont dimensionnés depuis la vraie géométrie GLB et suivent
+      // donc chacun des quatre modèles du garage, y compris chez les joueurs distants.
+      const vehicleSize = bounds.getSize(new THREE.Vector3());
+      const lampWidth = Math.max(0.13, vehicleSize.x * 0.13);
+      const lampHeight = Math.max(0.07, vehicleSize.y * 0.10);
+      const lampDepth = Math.max(0.035, vehicleSize.z * 0.018);
+      const headlightMaterial = new THREE.MeshPhysicalMaterial({
+        color: 0xeaf5ff, emissive: 0xc9e7ff, emissiveIntensity: 1.8,
+        roughness: 0.18, metalness: 0.08, clearcoat: 1
+      });
+      const tailLightMaterial = new THREE.MeshStandardMaterial({
+        color: 0x8e1018, emissive: 0xff1728, emissiveIntensity: 1.15,
+        roughness: 0.28, metalness: 0.12
+      });
+      const grilleMaterial = new THREE.MeshStandardMaterial({
+        color: 0x111820, metalness: 0.62, roughness: 0.38
+      });
+      const mirrorMaterial = new THREE.MeshStandardMaterial({
+        color: 0x202a33, metalness: 0.72, roughness: 0.24
+      });
+      for (const side of [-1, 1]) {
+        const headlamp = new THREE.Mesh(
+          new THREE.BoxGeometry(lampWidth, lampHeight, lampDepth),
+          headlightMaterial
+        );
+        headlamp.position.set(side * vehicleSize.x * 0.32, vehicleSize.y * 0.52, vehicleSize.z * 0.492);
+        model.add(headlamp);
+        const rearLamp = new THREE.Mesh(
+          new THREE.BoxGeometry(lampWidth * 0.92, lampHeight * 1.08, lampDepth),
+          tailLightMaterial
+        );
+        rearLamp.position.set(side * vehicleSize.x * 0.32, vehicleSize.y * 0.48, -vehicleSize.z * 0.492);
+        model.add(rearLamp);
+        const mirrorStem = new THREE.Mesh(
+          new THREE.BoxGeometry(0.045, 0.055, 0.16),
+          mirrorMaterial
+        );
+        mirrorStem.position.set(side * vehicleSize.x * 0.49, vehicleSize.y * 0.62, vehicleSize.z * 0.18);
+        model.add(mirrorStem);
+        const mirror = new THREE.Mesh(
+          new THREE.BoxGeometry(0.16, 0.10, 0.13),
+          new THREE.MeshPhysicalMaterial({ color: 0x263746, metalness: 0.78, roughness: 0.16, clearcoat: 1 })
+        );
+        mirror.position.set(side * vehicleSize.x * 0.53, vehicleSize.y * 0.65, vehicleSize.z * 0.18);
+        model.add(mirror);
+      }
+      const grille = new THREE.Mesh(
+        new THREE.BoxGeometry(vehicleSize.x * 0.30, Math.max(0.07, vehicleSize.y * 0.12), lampDepth * 1.1),
+        grilleMaterial
+      );
+      grille.position.set(0, vehicleSize.y * 0.31, vehicleSize.z * 0.495);
+      model.add(grille);
+      model.traverse(object => {
+        if (object instanceof THREE.Mesh) {
+          object.castShadow = true;
+          object.receiveShadow = true;
+        }
+      });
       return model;
     };
     let vehicleLoadVersion = 0;
