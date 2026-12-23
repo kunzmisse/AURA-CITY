@@ -119,17 +119,20 @@ export class AuraRoom extends Room<WorldState> {
     this.lastInput.set(client.sessionId, now);
     const x = Number(input.x), z = Number(input.z), rotation = Number(input.rotation);
     if (![x, z, rotation].every(Number.isFinite)) return;
-    // Le serveur borne les coordonnées et valide les entrées ; la vitesse autoritaire sera renforcée avec les collisions.
-    player.x = Math.max(-100, Math.min(100, x));
-    player.z = Math.max(-100, Math.min(100, z));
+    // Les limites doivent correspondre à la carte jouable côté client :
+    // X ∈ [-200, 200] et Z ∈ [-200, 360]. Une limite plus petite
+    // faisait se désynchroniser les joueurs dès qu'ils quittaient le centre-ville.
+    player.x = Math.max(-200, Math.min(200, x));
+    player.z = Math.max(-200, Math.min(360, z));
     player.rotation = Math.max(-Math.PI, Math.min(Math.PI, rotation));
     player.moving = Boolean(input.moving);
     player.running = Boolean(input.running) && player.moving;
     player.driving = Boolean(input.driving);
     const vehicleX = Number(input.vehicleX), vehicleZ = Number(input.vehicleZ), vehicleRotation = Number(input.vehicleRotation), vehicleModel = Number(input.vehicleModel);
     if ([vehicleX, vehicleZ, vehicleRotation, vehicleModel].every(Number.isFinite)) {
-      player.vehicleX = Math.max(-100, Math.min(100, vehicleX));
-      player.vehicleZ = Math.max(-100, Math.min(100, vehicleZ));
+      // Les véhicules suivent les limites de conduite de la carte (Z jusqu'à 210).
+      player.vehicleX = Math.max(-200, Math.min(200, vehicleX));
+      player.vehicleZ = Math.max(-200, Math.min(210, vehicleZ));
       player.vehicleRotation = Math.max(-Math.PI, Math.min(Math.PI, vehicleRotation));
       player.vehicleModel = Math.max(0, Math.min(3, Math.round(vehicleModel)));
     }
