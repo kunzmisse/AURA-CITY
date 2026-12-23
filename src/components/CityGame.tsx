@@ -179,7 +179,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     groundTexture.needsUpdate = true;
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(420, 420),
-      new THREE.MeshStandardMaterial({ color: 0xb9b9b9, map: groundTexture, roughness: 1, metalness: 0 })
+      new THREE.MeshStandardMaterial({ color: 0xffffff, map: groundTexture, roughness: 0.96, metalness: 0 })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
@@ -691,7 +691,11 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       mountainPositions.setZ(i, mountainGroundHeight(px, 225 - pz));
     }
     mountainGeometry.computeVertexNormals();
-    const mountainMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, metalness: 0 });
+    // DoubleSide évite que la face arrière du relief disparaisse quand la caméra
+    // se retrouve momentanément dans la pente pendant l'ascension.
+    const mountainMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff, roughness: 0.96, metalness: 0, side: THREE.DoubleSide
+    });
     const mountainTextureLoader = new THREE.TextureLoader();
     const applyMountainTexture = (url: string, slot: 'map' | 'normalMap', colorTexture = false) => {
       mountainTextureLoader.load(url, texture => {
@@ -849,11 +853,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     }
 
     // Tours du centre d'affaires chargées depuis les modèles architecturaux GLB texturés.
-    for (let i = 0; i < 9; i++) {
-      const x = -96 + i * 24;
-      const z = -126 - (i % 3) * 9;
+    // Centre d'affaires plus compact : quelques tours espacées plutôt qu'un mur continu.
+    for (const [i, x, z] of [[0, -104, -132], [1, -52, -132], [2, 52, -132], [3, 104, -132], [4, -78, -98], [5, 78, -98]] as Array<[number, number, number]>) {
       const modelUrl = architectureUrls[i % architectureUrls.length];
-      loadCityBuilding(modelUrl, x, z, 15 + (i % 3) * 2, 34 + (i % 4) * 12, 14, (i % 4) * Math.PI / 2);
+      loadCityBuilding(modelUrl, x, z, 15 + (i % 3) * 2, 30 + (i % 4) * 9, 14, (i % 4) * Math.PI / 2);
     }
 
     // Ambiance de fin d'après-midi : lumière chaude, ciel clair et reflets marins.
@@ -864,16 +867,19 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     sun.intensity = 3.0;
 
     // Skyline lointaine : tours et immeubles issus des mêmes vrais modèles GLB.
-    for (let i = 0; i < 24; i++) {
+    // Une silhouette urbaine discontinue laisse respirer les vues sur le paysage.
+    for (let i = 0; i < 10; i++) {
       const side = i % 2 === 0 ? -1 : 1;
-      const x = side * (104 + (i % 3) * 4);
-      const z = -96 + Math.floor(i / 2) * 17;
-      const modelIndex = i % 2;
-      loadCityBuilding(architectureUrls[modelIndex], x, z, 12 + (i % 3) * 2, 22 + ((i * 7) % 12), 11 + (i % 2) * 2, (i % 4) * Math.PI / 2);
+      const x = side * (112 + (i % 2) * 8);
+      const z = -82 + Math.floor(i / 2) * 34;
+      const modelIndex = i % architectureUrls.length;
+      loadCityBuilding(architectureUrls[modelIndex], x, z, 11 + (i % 3) * 2, 18 + ((i * 7) % 12), 10 + (i % 2) * 2, (i % 4) * Math.PI / 2);
     }
 
     for (let x = -5; x <= 5; x++) {
       for (let z = -5; z <= 5; z++) {
+        // Îlots résidentiels espacés : axes dégagés et percées visuelles vers la montagne.
+        if (Math.abs(x) % 2 !== 0 || Math.abs(z) % 2 !== 0 || Math.abs(x) === 2) continue;
         if (Math.abs(x) < 2 && Math.abs(z) < 2) continue;
         // Îlots réservés aux bâtiments 3D réalistes chargés depuis leurs GLB texturés.
         const realBuildingLots = ['2,2', '-3,3', '2,-3', '-3,-2', '3,-2'];
@@ -1007,6 +1013,42 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         }
       }
     }
+
+
+    // Squares paysagers pour casser les blocs minéraux et donner des respirations aux quartiers.
+    const plazaGrassMat = new THREE.MeshStandardMaterial({ color: 0x527a50, roughness: 1 });
+    const plazaPathMat = new THREE.MeshStandardMaterial({ color: 0xb7ad98, roughness: 1 });
+    const parkTrunkMat = new THREE.MeshStandardMaterial({ color: 0x72513a, roughness: 1 });
+    const parkLeafMats = [
+      new THREE.MeshStandardMaterial({ color: 0x47734c, roughness: 1 }),
+      new THREE.MeshStandardMaterial({ color: 0x66834d, roughness: 1 }),
+      new THREE.MeshStandardMaterial({ color: 0x3f6650, roughness: 1 })
+    ];
+    const addCityPark = (cx: number, cz: number, size = 22) => {
+      const lawn = new THREE.Mesh(new THREE.PlaneGeometry(size, size), plazaGrassMat);
+      lawn.rotation.x = -Math.PI / 2;
+      lawn.position.set(cx, 0.035, cz);
+      lawn.receiveShadow = true;
+      scene.add(lawn);
+      const path = new THREE.Mesh(new THREE.PlaneGeometry(size * 0.13, size * 0.92), plazaPathMat);
+      path.rotation.x = -Math.PI / 2;
+      path.position.set(cx, 0.055, cz);
+      scene.add(path);
+      for (const [dx, dz, scale] of [[-0.34,-0.3,1], [0.34,-0.3,0.9], [-0.34,0.3,0.86], [0.34,0.3,1.08]] as Array<[number,number,number]>) {
+        const x = cx + dx * size, z = cz + dz * size;
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * scale, 0.34 * scale, 2.5 * scale, 7), parkTrunkMat);
+        trunk.position.set(x, 1.25 * scale, z);
+        trunk.castShadow = true;
+        scene.add(trunk);
+        const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.65 * scale, 1), parkLeafMats[Math.floor((Math.abs(dx) + Math.abs(dz)) * 10) % parkLeafMats.length]);
+        crown.position.set(x, 3.1 * scale, z);
+        crown.castShadow = true;
+        scene.add(crown);
+      }
+    };
+    addCityPark(-128, -18, 22);
+    addCityPark(128, -18, 22);
+    addCityPark(0, 88, 24);
 
 
     // Éclairage public et mobilier urbain sur les grands axes.
@@ -1461,6 +1503,65 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
           });
         }
       });
+      // Finition automobile complémentaire : optiques, calandre et rétroviseurs.
+      // Les accessoires sont dimensionnés depuis la vraie géométrie GLB et suivent
+      // donc chacun des quatre modèles du garage, y compris chez les joueurs distants.
+      const vehicleSize = bounds.getSize(new THREE.Vector3());
+      const lampWidth = Math.max(0.13, vehicleSize.x * 0.13);
+      const lampHeight = Math.max(0.07, vehicleSize.y * 0.10);
+      const lampDepth = Math.max(0.035, vehicleSize.z * 0.018);
+      const headlightMaterial = new THREE.MeshPhysicalMaterial({
+        color: 0xeaf5ff, emissive: 0xc9e7ff, emissiveIntensity: 1.8,
+        roughness: 0.18, metalness: 0.08, clearcoat: 1
+      });
+      const tailLightMaterial = new THREE.MeshStandardMaterial({
+        color: 0x8e1018, emissive: 0xff1728, emissiveIntensity: 1.15,
+        roughness: 0.28, metalness: 0.12
+      });
+      const grilleMaterial = new THREE.MeshStandardMaterial({
+        color: 0x111820, metalness: 0.62, roughness: 0.38
+      });
+      const mirrorMaterial = new THREE.MeshStandardMaterial({
+        color: 0x202a33, metalness: 0.72, roughness: 0.24
+      });
+      for (const side of [-1, 1]) {
+        const headlamp = new THREE.Mesh(
+          new THREE.BoxGeometry(lampWidth, lampHeight, lampDepth),
+          headlightMaterial
+        );
+        headlamp.position.set(side * vehicleSize.x * 0.32, vehicleSize.y * 0.52, vehicleSize.z * 0.492);
+        model.add(headlamp);
+        const rearLamp = new THREE.Mesh(
+          new THREE.BoxGeometry(lampWidth * 0.92, lampHeight * 1.08, lampDepth),
+          tailLightMaterial
+        );
+        rearLamp.position.set(side * vehicleSize.x * 0.32, vehicleSize.y * 0.48, -vehicleSize.z * 0.492);
+        model.add(rearLamp);
+        const mirrorStem = new THREE.Mesh(
+          new THREE.BoxGeometry(0.045, 0.055, 0.16),
+          mirrorMaterial
+        );
+        mirrorStem.position.set(side * vehicleSize.x * 0.49, vehicleSize.y * 0.62, vehicleSize.z * 0.18);
+        model.add(mirrorStem);
+        const mirror = new THREE.Mesh(
+          new THREE.BoxGeometry(0.16, 0.10, 0.13),
+          new THREE.MeshPhysicalMaterial({ color: 0x263746, metalness: 0.78, roughness: 0.16, clearcoat: 1 })
+        );
+        mirror.position.set(side * vehicleSize.x * 0.53, vehicleSize.y * 0.65, vehicleSize.z * 0.18);
+        model.add(mirror);
+      }
+      const grille = new THREE.Mesh(
+        new THREE.BoxGeometry(vehicleSize.x * 0.30, Math.max(0.07, vehicleSize.y * 0.12), lampDepth * 1.1),
+        grilleMaterial
+      );
+      grille.position.set(0, vehicleSize.y * 0.31, vehicleSize.z * 0.495);
+      model.add(grille);
+      model.traverse(object => {
+        if (object instanceof THREE.Mesh) {
+          object.castShadow = true;
+          object.receiveShadow = true;
+        }
+      });
       return model;
     };
     let vehicleLoadVersion = 0;
@@ -1746,6 +1847,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     let room: any = null;
     const remotePlayers = new Map<string, THREE.Group>();
     const remoteVehicles = new Map<string, THREE.Group>();
+    let remoteReconcileTimer: number | null = null;
     const remoteVehicleModelIndices = new Map<string, number>();
     const remoteVehicleLoadVersions = new Map<string, number>();
     const cloneVehicleVisual = () => {
@@ -1945,6 +2047,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       room = joined;
       const stateCallbacks = getStateCallbacks(joined);
       joined.onLeave((code: number) => {
+        if (remoteReconcileTimer !== null) {
+          window.clearInterval(remoteReconcileTimer);
+          remoteReconcileTimer = null;
+        }
         setNetworkStatus(`Déconnecté du monde · code ${code}`);
         cleanupVoice();
       });
@@ -2100,16 +2206,53 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         remotePlayers.set(sessionId, avatar);
         const remoteVehicle = new THREE.Group();
         remoteVehicle.visible = false;
+        // Modèle de secours immédiat : la voiture reste visible même si le GLB tarde ou échoue.
+        const fallbackCarBody = new THREE.Mesh(
+          new THREE.BoxGeometry(1.9, 0.62, 3.7),
+          new THREE.MeshStandardMaterial({ color: 0x2876b8, roughness: 0.48, metalness: 0.35 })
+        );
+        fallbackCarBody.position.y = 0.72;
+        fallbackCarBody.castShadow = true;
+        remoteVehicle.add(fallbackCarBody);
+        const fallbackCarCabin = new THREE.Mesh(
+          new THREE.BoxGeometry(1.48, 0.62, 1.72),
+          new THREE.MeshStandardMaterial({ color: 0x182b3b, roughness: 0.32, metalness: 0.18 })
+        );
+        fallbackCarCabin.position.set(0, 1.27, -0.12);
+        remoteVehicle.add(fallbackCarCabin);
+        const fallbackWheelMaterial = new THREE.MeshStandardMaterial({ color: 0x15191e, roughness: 0.9 });
+        for (const x of [-0.98, 0.98]) for (const z of [-1.18, 1.18]) {
+          const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.2, 12), fallbackWheelMaterial);
+          wheel.rotation.z = Math.PI / 2;
+          wheel.position.set(x, 0.38, z);
+          remoteVehicle.add(wheel);
+        }
+        remoteVehicle.userData.targetPosition = new THREE.Vector3();
+        remoteVehicle.userData.targetRotation = 0;
         scene.add(remoteVehicle);
         remoteVehicles.set(sessionId, remoteVehicle);
         const applyRemoteState = () => {
           const remoteDriving = Boolean(remote.driving);
           avatar.visible = !remoteDriving;
-          avatar.position.set(remote.x, remote.y || 0, remote.z);
-          avatar.rotation.y = remote.rotation;
+          avatar.userData.targetPosition = new THREE.Vector3(
+            Number(remote.x) || 0, Number(remote.y) || 0, Number(remote.z) || 0
+          );
+          avatar.userData.targetRotation = Number(remote.rotation) || 0;
           remoteVehicle.visible = remoteDriving;
-          remoteVehicle.position.set(Number(remote.vehicleX) || 0, 0, Number(remote.vehicleZ) || 0);
-          remoteVehicle.rotation.y = Number(remote.vehicleRotation) || 0;
+          remoteVehicle.userData.targetPosition = new THREE.Vector3(
+            Number(remote.vehicleX) || 0, 0, Number(remote.vehicleZ) || 0
+          );
+          remoteVehicle.userData.targetRotation = Number(remote.vehicleRotation) || 0;
+          if (!avatar.userData.hasNetworkPosition) {
+            avatar.position.copy(avatar.userData.targetPosition);
+            avatar.rotation.y = avatar.userData.targetRotation;
+            avatar.userData.hasNetworkPosition = true;
+          }
+          if (!remoteVehicle.userData.hasNetworkPosition) {
+            remoteVehicle.position.copy(remoteVehicle.userData.targetPosition);
+            remoteVehicle.rotation.y = remoteVehicle.userData.targetRotation;
+            remoteVehicle.userData.hasNetworkPosition = true;
+          }
           const requestedModel = THREE.MathUtils.clamp(Math.trunc(Number(remote.vehicleModel) || 0), 0, vehicleModelUrls.length - 1);
           if (remoteVehicleModelIndices.get(sessionId) !== requestedModel) {
             remoteVehicleModelIndices.set(sessionId, requestedModel);
@@ -2143,9 +2286,19 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         stateCallbacks(remote).onChange(applyRemoteState);
         setNetworkStatus(`Connecté · ${joined.state.players.size} joueur(s)`);
       };
-      stateCallbacks(joined.state).players.onAdd(addRemotePlayer);
-      // Les joueurs déjà présents peuvent être inclus dans l'état initial reçu avant l'inscription du callback.
+      // Enregistre d'abord les événements, puis réconcilie périodiquement la MapSchema.
+      // Cela couvre les joueurs déjà présents à l'arrivée et les notifications onAdd
+      // éventuellement manquées pendant la synchronisation initiale du schéma.
+      stateCallbacks(joined.state).players.onAdd((remote: any, sessionId: string) => {
+        addRemotePlayer(remote, sessionId);
+      });
       joined.state.players.forEach((remote: any, sessionId: string) => addRemotePlayer(remote, sessionId));
+      remoteReconcileTimer = window.setInterval(() => {
+        if (!room || room !== joined) return;
+        joined.state.players.forEach((remote: any, sessionId: string) => {
+          if (!remotePlayers.has(sessionId)) addRemotePlayer(remote, sessionId);
+        });
+      }, 750);
       stateCallbacks(joined.state).players.onRemove((_remote: any, sessionId: string) => {
         closeVoicePeer(sessionId, true);
         pendingVoiceCandidates.delete(sessionId);
@@ -2690,6 +2843,26 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         animator.mixer.update(delta);
         animator.character.update(delta);
       });
+      // Interpolation locale des entités distantes : mouvements fluides entre deux paquets réseau.
+      const networkBlend = 1 - Math.exp(-14 * delta);
+      remotePlayers.forEach(avatar => {
+        const target = avatar.userData.targetPosition as THREE.Vector3 | undefined;
+        if (target) {
+          avatar.position.lerp(target, networkBlend);
+          const targetRotation = Number(avatar.userData.targetRotation) || 0;
+          const angleDelta = Math.atan2(Math.sin(targetRotation - avatar.rotation.y), Math.cos(targetRotation - avatar.rotation.y));
+          avatar.rotation.y += angleDelta * networkBlend;
+        }
+      });
+      remoteVehicles.forEach(remoteVehicle => {
+        const target = remoteVehicle.userData.targetPosition as THREE.Vector3 | undefined;
+        if (target) {
+          remoteVehicle.position.lerp(target, networkBlend);
+          const targetRotation = Number(remoteVehicle.userData.targetRotation) || 0;
+          const angleDelta = Math.atan2(Math.sin(targetRotation - remoteVehicle.rotation.y), Math.cos(targetRotation - remoteVehicle.rotation.y));
+          remoteVehicle.rotation.y += angleDelta * networkBlend;
+        }
+      });
       const gaitSpeed = sprinting ? 13 : 9;
       const gait = clock.elapsedTime * gaitSpeed;
       const gaitAmount = movingOnFoot ? (sprinting ? 0.72 : 0.48) : 0;
@@ -2889,6 +3062,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         }
       });
       cleanupVoice();
+      if (remoteReconcileTimer !== null) {
+        window.clearInterval(remoteReconcileTimer);
+        remoteReconcileTimer = null;
+      }
       chatBubbles.forEach(({ sprite, timer }) => { window.clearTimeout(timer); sprite.parent?.remove(sprite); sprite.material.map?.dispose(); sprite.material.dispose(); });
       chatBubbles.clear();
       room?.leave();
