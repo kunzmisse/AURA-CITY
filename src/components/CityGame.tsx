@@ -179,7 +179,7 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     groundTexture.needsUpdate = true;
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(420, 420),
-      new THREE.MeshStandardMaterial({ color: 0xb9b9b9, map: groundTexture, roughness: 1, metalness: 0 })
+      new THREE.MeshStandardMaterial({ color: 0xffffff, map: groundTexture, roughness: 0.96, metalness: 0 })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
@@ -691,7 +691,11 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
       mountainPositions.setZ(i, mountainGroundHeight(px, 225 - pz));
     }
     mountainGeometry.computeVertexNormals();
-    const mountainMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, metalness: 0 });
+    // DoubleSide évite que la face arrière du relief disparaisse quand la caméra
+    // se retrouve momentanément dans la pente pendant l'ascension.
+    const mountainMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff, roughness: 0.96, metalness: 0, side: THREE.DoubleSide
+    });
     const mountainTextureLoader = new THREE.TextureLoader();
     const applyMountainTexture = (url: string, slot: 'map' | 'normalMap', colorTexture = false) => {
       mountainTextureLoader.load(url, texture => {
@@ -849,11 +853,10 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     }
 
     // Tours du centre d'affaires chargées depuis les modèles architecturaux GLB texturés.
-    for (let i = 0; i < 9; i++) {
-      const x = -96 + i * 24;
-      const z = -126 - (i % 3) * 9;
+    // Centre d'affaires plus compact : quelques tours espacées plutôt qu'un mur continu.
+    for (const [i, x, z] of [[0, -104, -132], [1, -52, -132], [2, 52, -132], [3, 104, -132], [4, -78, -98], [5, 78, -98]] as Array<[number, number, number]>) {
       const modelUrl = architectureUrls[i % architectureUrls.length];
-      loadCityBuilding(modelUrl, x, z, 15 + (i % 3) * 2, 34 + (i % 4) * 12, 14, (i % 4) * Math.PI / 2);
+      loadCityBuilding(modelUrl, x, z, 15 + (i % 3) * 2, 30 + (i % 4) * 9, 14, (i % 4) * Math.PI / 2);
     }
 
     // Ambiance de fin d'après-midi : lumière chaude, ciel clair et reflets marins.
@@ -864,16 +867,19 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
     sun.intensity = 3.0;
 
     // Skyline lointaine : tours et immeubles issus des mêmes vrais modèles GLB.
-    for (let i = 0; i < 24; i++) {
+    // Une silhouette urbaine discontinue laisse respirer les vues sur le paysage.
+    for (let i = 0; i < 10; i++) {
       const side = i % 2 === 0 ? -1 : 1;
-      const x = side * (104 + (i % 3) * 4);
-      const z = -96 + Math.floor(i / 2) * 17;
-      const modelIndex = i % 2;
-      loadCityBuilding(architectureUrls[modelIndex], x, z, 12 + (i % 3) * 2, 22 + ((i * 7) % 12), 11 + (i % 2) * 2, (i % 4) * Math.PI / 2);
+      const x = side * (112 + (i % 2) * 8);
+      const z = -82 + Math.floor(i / 2) * 34;
+      const modelIndex = i % architectureUrls.length;
+      loadCityBuilding(architectureUrls[modelIndex], x, z, 11 + (i % 3) * 2, 18 + ((i * 7) % 12), 10 + (i % 2) * 2, (i % 4) * Math.PI / 2);
     }
 
     for (let x = -5; x <= 5; x++) {
       for (let z = -5; z <= 5; z++) {
+        // Îlots résidentiels espacés : axes dégagés et percées visuelles vers la montagne.
+        if (Math.abs(x) % 2 !== 0 || Math.abs(z) % 2 !== 0 || Math.abs(x) === 2) continue;
         if (Math.abs(x) < 2 && Math.abs(z) < 2) continue;
         // Îlots réservés aux bâtiments 3D réalistes chargés depuis leurs GLB texturés.
         const realBuildingLots = ['2,2', '-3,3', '2,-3', '-3,-2', '3,-2'];
@@ -1007,6 +1013,42 @@ export default function CityGame({ onExit, accessToken, username, appearance }: 
         }
       }
     }
+
+
+    // Squares paysagers pour casser les blocs minéraux et donner des respirations aux quartiers.
+    const parkGrassMat = new THREE.MeshStandardMaterial({ color: 0x527a50, roughness: 1 });
+    const parkPathMat = new THREE.MeshStandardMaterial({ color: 0xb7ad98, roughness: 1 });
+    const parkTrunkMat = new THREE.MeshStandardMaterial({ color: 0x72513a, roughness: 1 });
+    const parkLeafMats = [
+      new THREE.MeshStandardMaterial({ color: 0x47734c, roughness: 1 }),
+      new THREE.MeshStandardMaterial({ color: 0x66834d, roughness: 1 }),
+      new THREE.MeshStandardMaterial({ color: 0x3f6650, roughness: 1 })
+    ];
+    const addCityPark = (cx: number, cz: number, size = 22) => {
+      const lawn = new THREE.Mesh(new THREE.PlaneGeometry(size, size), parkGrassMat);
+      lawn.rotation.x = -Math.PI / 2;
+      lawn.position.set(cx, 0.035, cz);
+      lawn.receiveShadow = true;
+      scene.add(lawn);
+      const path = new THREE.Mesh(new THREE.PlaneGeometry(size * 0.13, size * 0.92), parkPathMat);
+      path.rotation.x = -Math.PI / 2;
+      path.position.set(cx, 0.055, cz);
+      scene.add(path);
+      for (const [dx, dz, scale] of [[-0.34,-0.3,1], [0.34,-0.3,0.9], [-0.34,0.3,0.86], [0.34,0.3,1.08]] as Array<[number,number,number]>) {
+        const x = cx + dx * size, z = cz + dz * size;
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * scale, 0.34 * scale, 2.5 * scale, 7), parkTrunkMat);
+        trunk.position.set(x, 1.25 * scale, z);
+        trunk.castShadow = true;
+        scene.add(trunk);
+        const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.65 * scale, 1), parkLeafMats[Math.floor((Math.abs(dx) + Math.abs(dz)) * 10) % parkLeafMats.length]);
+        crown.position.set(x, 3.1 * scale, z);
+        crown.castShadow = true;
+        scene.add(crown);
+      }
+    };
+    addCityPark(-128, -18, 22);
+    addCityPark(128, -18, 22);
+    addCityPark(0, 88, 24);
 
 
     // Éclairage public et mobilier urbain sur les grands axes.
